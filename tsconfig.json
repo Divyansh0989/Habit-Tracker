@@ -11,5 +11,5 @@
     "noEmit": true,
     "allowJs": true
   },
-  "include": ["src/components/SpidermanCenterpiece3D.tsx"]
+  "include": ["src/**/*.tsx"]
 }
