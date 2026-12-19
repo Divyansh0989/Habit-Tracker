@@ -1,14 +1,15 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
+import { OrbitControls, PerformanceMonitor, useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { StageSurroundings } from './StageSurroundings'
+import { HabitBand } from './HabitBand'
 
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
 const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
-const HERO_HEIGHT = 4.5
+const HERO_HEIGHT = 4.0
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -59,13 +60,8 @@ function relaxPose(obj: THREE.Object3D) {
     posed = true
   }
   const spine = find(/^spine_03/i)
-  const head = find(/head|cranium/i)
-  const neck = find(/neck/i)
-  if (import.meta.env.DEV) {
-    const names: string[] = []
-    obj.traverse(n => { if (/head|neck|spine|upper/i.test(n.name)) names.push(n.name) })
-    console.debug('Hero rig nodes', names)
-  }
+  const head = find(/head|mixamorighead|bip01.*head|cranium/i)
+  const neck = find(/neck|mixamorigneck/i)
   return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
 }
 
@@ -87,6 +83,8 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
         const materials = Array.isArray(node.material) ? node.material : [node.material]
         if (materials.every(material => material.name === 'Transparent')) node.visible = false
         node.frustumCulled = false
+        node.castShadow = false
+        node.receiveShadow = false
       }
     })
     const rig = relaxPose(obj)
@@ -141,32 +139,35 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
       group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.28, 4, delta)
     }
   })
-  return <group position={[0, -1.6, 0]} onClick={e => { e.stopPropagation(); onSelect() }}><group ref={group}>
+  return <group position={[0, -1.55, 0]} onClick={e => { e.stopPropagation(); onSelect() }}><group ref={group}>
     <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
   </group></group>
 }
 
-function Lights({ focusRunning }: { focusRunning: boolean }) {
+function Lights({ focusRunning, reduced }: { focusRunning: boolean; reduced: boolean }) {
   const rim = useRef<THREE.DirectionalLight>(null)
   const bounce = useRef<THREE.PointLight>(null)
   const ambient = useRef<THREE.AmbientLight>(null)
   const colors = useMemo(() => ({ cyan: new THREE.Color('#4ECDC4'), amber: new THREE.Color('#E5A93C') }), [])
   useFrame((_, delta) => {
-    if (rim.current) rim.current.color.lerp(focusRunning ? colors.amber : colors.cyan, 1 - Math.exp(-3 * delta))
-    if (bounce.current) bounce.current.intensity = THREE.MathUtils.damp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, 3, delta)
-    if (ambient.current) ambient.current.intensity = THREE.MathUtils.damp(ambient.current.intensity, focusRunning ? 0.28 : 0.45, 3, delta)
+    const blend = reduced ? 1 : 1 - Math.exp(-3 * delta)
+    if (rim.current) rim.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
+    if (bounce.current) {
+      bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, blend)
+      bounce.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
+    }
+    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 0.28 : 0.45, blend)
   })
   return <>
     <ambientLight ref={ambient} color="#5B7387" intensity={0.45} />
-    <directionalLight color="#FFF2D8" intensity={1.7} position={[3, 5, 5]} />
-    <directionalLight color="#D4E8FF" intensity={0.65} position={[-2, 2, 5]} />
-    <directionalLight ref={rim} color="#4ECDC4" intensity={3.6} position={[-3.5, 3, -2.8]} />
-    <directionalLight color="#E5A93C" intensity={2.8} position={[3.5, 2.2, -2.4]} />
-    <pointLight ref={bounce} color="#E5A93C" intensity={1.2} position={[0, -1.1, 0.4]} />
+    <directionalLight color="#FFF0D4" intensity={1.8} position={[2.2, 4.2, 3.5]} />
+    <directionalLight ref={rim} color="#4ECDC4" intensity={4.2} position={[-3.2, 3, -2.6]} />
+    <directionalLight color="#E5A93C" intensity={3.2} position={[3.4, 2, -2.2]} />
+    <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
   </>
 }
 
-function CameraFit({ scrollProgress }: { scrollProgress: React.RefObject<number> }) {
+function CameraFit({ scrollProgress, focusRunning, reduced }: { scrollProgress: React.RefObject<number>; focusRunning: boolean; reduced: boolean }) {
   const { camera, size, invalidate } = useThree()
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null)
   const previousProgress = useRef(0)
@@ -195,7 +196,15 @@ function CameraFit({ scrollProgress }: { scrollProgress: React.RefObject<number>
     controls.current?.update()
     invalidate()
   }, [camera, size.width, size.height, invalidate])
-  useFrame(() => {
+  useFrame((_, delta) => {
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const target = focusRunning ? 36.5 : 38
+      const fov = reduced ? target : THREE.MathUtils.damp(camera.fov, target, 3, delta)
+      if (Math.abs(camera.fov - fov) > 0.0001) {
+        camera.fov = fov
+        camera.updateProjectionMatrix()
+      }
+    }
     const orbit = controls.current
     if (!orbit) return
     const change = scrollProgress.current - previousProgress.current
@@ -230,19 +239,16 @@ function useRadialTexture() {
   return texture
 }
 
-function Atmosphere({ reduced, pointer }: { reduced: boolean; pointer: React.RefObject<{ x: number; y: number }> }) {
+function Atmosphere({ reduced, pointer, particlesEnabled }: { reduced: boolean; pointer: React.RefObject<{ x: number; y: number }>; particlesEnabled: boolean }) {
   const halo = useRadialTexture()
-  const rings = useRef<THREE.Group>(null)
   const particles = useRef<THREE.Points>(null)
-  const glow = useRef<THREE.Mesh>(null)
-  const spot = useRef<THREE.PointLight>(null)
   const geometry = useMemo(() => {
-    const positions = new Float32Array(160 * 3)
-    const colors = new Float32Array(160 * 3)
+    const positions = new Float32Array(100 * 3)
+    const colors = new Float32Array(100 * 3)
     const palette = [new THREE.Color('#4ECDC4'), new THREE.Color('#E5A93C'), new THREE.Color('#617489')]
     let seed = 137
     const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < 100; i++) {
       positions.set([(random() - 0.5) * 7, (random() - 0.5) * 5.5, -3.5 + random() * 5], i * 3)
       palette[i % 3].toArray(colors, i * 3)
     }
@@ -251,49 +257,18 @@ function Atmosphere({ reduced, pointer }: { reduced: boolean; pointer: React.Ref
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     return g
   }, [])
-  const dashes = useMemo(() => {
-    const points: number[] = []
-    for (let i = 0; i < 100; i++) {
-      for (const a of [i * Math.PI * 2 / 100, (i + 0.55) * Math.PI * 2 / 100]) points.push(Math.cos(a), Math.sin(a), 0)
-    }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-    return g
-  }, [])
-  useEffect(() => () => { geometry.dispose(); dashes.dispose() }, [geometry, dashes])
-  useFrame(({ clock }, delta) => {
+  useEffect(() => () => geometry.dispose(), [geometry])
+  useFrame(({ clock }) => {
     if (reduced) return
     const t = clock.elapsedTime
-    if (glow.current) {
-      glow.current.position.x = THREE.MathUtils.damp(glow.current.position.x, pointer.current.x * 0.3, 4, delta)
-      glow.current.position.y = THREE.MathUtils.damp(glow.current.position.y, 0.25 + pointer.current.y * 0.2, 4, delta)
-    }
-    if (spot.current) {
-      spot.current.position.x = THREE.MathUtils.damp(spot.current.position.x, pointer.current.x * 2, 4, delta)
-      spot.current.position.y = THREE.MathUtils.damp(spot.current.position.y, 1 + pointer.current.y, 4, delta)
-    }
-    if (rings.current) rings.current.rotation.z = Math.sin(t * 0.12) * 0.16
     if (particles.current) particles.current.position.x = Math.sin(t * 0.16) * 0.06
   })
   return <>
-    <fog attach="fog" args={['#040608', 6.5, 16]} />
+    <fog attach="fog" args={['#05070A', 7, 18]} />
     <StageSurroundings halo={halo} reduced={reduced} pointer={pointer} />
-    <pointLight ref={spot} color="#4ECDC4" intensity={0.7} position={[0, 1, -1.5]} />
-    <mesh ref={glow} position={[0, 0.25, -1.1]}>
-      <planeGeometry args={[5.8, 5.8]} />
-      <meshBasicMaterial map={halo} color="#4ECDC4" transparent opacity={0.25} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
-    </mesh>
-    <group ref={rings}>
-      <lineSegments geometry={dashes} position={[0, 0.25, -0.65]} rotation={[0.42, -0.4, 0.3]} scale={1.65}>
-        <lineBasicMaterial color="#4ECDC4" transparent opacity={0.22} depthWrite={false} />
-      </lineSegments>
-      <lineSegments geometry={dashes} position={[0, 0.15, -0.8]} rotation={[-0.38, 0.55, -0.4]} scale={1.8}>
-        <lineBasicMaterial color="#E5A93C" transparent opacity={0.16} depthWrite={false} />
-      </lineSegments>
-    </group>
-    <points ref={particles} geometry={geometry}>
+    {particlesEnabled && <points ref={particles} geometry={geometry}>
       <pointsMaterial size={0.018} vertexColors transparent opacity={0.45} depthWrite={false} />
-    </points>
+    </points>}
   </>
 }
 
@@ -302,7 +277,6 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction }: Pick
   reduced: boolean
   reaction: React.RefObject<number>
 }) {
-  const [hover, setHover] = useState('')
   const shadow = useRadialTexture()
   const core = useRef<THREE.MeshBasicMaterial>(null)
   const pulse = useRef<THREE.Mesh>(null)
@@ -320,7 +294,7 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction }: Pick
     }
   })
   const width = Math.min(0.13, 1.35 / Math.max(1, rings.length) * 0.72)
-  return <group position={[0, -1.65, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
+  return <group position={[0, -1.55, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
     <mesh><circleGeometry args={[0.66, 64]} /><meshBasicMaterial color="#101b22" side={THREE.DoubleSide} /></mesh>
     <mesh position={[0, 0, 0.035]} scale={[1.1, 0.72, 1]}>
       <planeGeometry args={[1, 1]} /><meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} />
@@ -334,20 +308,11 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction }: Pick
     {[0.68, 2.15, 2.26].map(r => <mesh key={r}>
       <ringGeometry args={[r, r + 0.012, 128]} /><meshBasicMaterial color="#4ECDC4" transparent opacity={0.42} side={THREE.DoubleSide} />
     </mesh>)}
-    {rings.map((ring, j) => Array.from({ length: dayCount }, (_, i) => {
+    {rings.map((ring, j) => {
       const radius = 0.8 + j * (1.25 / Math.max(1, rings.length - 1))
-      const angle = 2 * Math.PI / dayCount
-      const id = ring.id + '_' + i
-      const status = ring.days[i + 1]
-      const color = status === 'Completed' ? (j % 2 ? '#4ECDC4' : '#E5A93C') : status === 'Partial' ? '#967b45' : '#26333d'
-      return <mesh key={id} position={[0, 0, 0.015 + j * 0.003]}
-        onPointerOver={e => { e.stopPropagation(); setHover(id); onHover(ring.name + ' · Day ' + (i + 1) + ' · ' + (status || 'Empty')) }}
-        onPointerOut={() => { setHover(''); onHover('') }}
-        onClick={e => { e.stopPropagation(); onWedge(ring.id, i + 1) }}>
-        <ringGeometry args={[radius, radius + width, 6, 1, Math.PI / 2 - (i + 1) * angle + 0.012, angle - 0.024]} />
-        <meshBasicMaterial color={hover === id ? '#ffffff' : color} side={THREE.DoubleSide} toneMapped={false} />
-      </mesh>
-    }))}
+      return <HabitBand key={ring.id} name={ring.name} days={ring.days} index={j} radius={radius} width={width}
+        dayCount={dayCount} onHover={onHover} onWedge={day => onWedge(ring.id, day)} />
+    })}
   </group>
 }
 
@@ -372,9 +337,21 @@ function SpeechHUD({ line, reduced }: { line: string; reduced: boolean }) {
   </aside>
 }
 
+function QualityMonitor({ onLow }: { onLow: () => void }) {
+  const setDpr = useThree(s => s.setDpr)
+  return <PerformanceMonitor onDecline={() => { setDpr(1); onLow() }} />
+}
+
 export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, quotes = [], completion = 0, onWedge, fallback, scrollProgress }: Props) {
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [hover, setHover] = useState('')
+  const [paused, setPaused] = useState(false)
+  const [lowQuality, setLowQuality] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches)
+  const stage = useRef<HTMLDivElement>(null)
+  const caption = useRef<HTMLDivElement>(null)
+  const onHover = React.useCallback((label: string) => {
+    if (caption.current) caption.current.textContent = label || month + ' · Drag to orbit · Select a day ring'
+  }, [month])
+  const lowerQuality = React.useCallback(() => setLowQuality(true), [])
   const pointer = useRef({ x: 0, y: 0 })
   const reaction = useRef(-Infinity)
   const previousCompletion = useRef(completion)
@@ -382,6 +359,21 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
   const [confirmed, setConfirmed] = useState(false)
   const [manual, setManual] = useState(false)
   const lines = useMemo(() => [...IDLE_LINES, ...quotes.filter(Boolean)], [quotes])
+  useEffect(() => {
+    const hero = stage.current?.closest('.deck-hero')
+    if (!hero || !stage.current || typeof IntersectionObserver === 'undefined') return
+    const media = window.matchMedia('(max-width: 767px)')
+    const observer = new IntersectionObserver(([entry]) => {
+      setPaused(!entry.isIntersecting || entry.boundingClientRect.bottom <= window.innerHeight * 0.02)
+    }, { threshold: [0, 0.02] })
+    const observe = () => {
+      observer.disconnect()
+      observer.observe(media.matches ? stage.current! : hero)
+    }
+    observe()
+    media.addEventListener('change', observe)
+    return () => { observer.disconnect(); media.removeEventListener('change', observe) }
+  }, [])
   useEffect(() => {
     if (reduced) return
     const move = (e: PointerEvent) => {
@@ -417,21 +409,22 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
     media.addEventListener('change', change)
     return () => media.removeEventListener('change', change)
   }, [])
-  return <div className="spiderman-stage">
+  return <div className="spiderman-stage" ref={stage}>
     <StageBoundary fallback={fallback}>
-      <Canvas camera={{ position: [0, 1.35, 4.9], fov: 38 }} dpr={[1, 1.5]}
-        frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true }}
+      <Canvas camera={{ position: [0, 1.35, 4.9], fov: 38 }} dpr={lowQuality ? 1 : [1, 1.5]}
+        frameloop={reduced || paused ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false }}
         fallback={fallback}>
-        <CameraFit scrollProgress={scrollProgress} />
-        <Lights focusRunning={focusRunning} />
-        <Atmosphere reduced={reduced} pointer={pointer} />
-        <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={setHover} reduced={reduced} reaction={reaction} />
+        {!reduced && !paused && !lowQuality && <QualityMonitor onLow={lowerQuality} />}
+        <CameraFit scrollProgress={scrollProgress} focusRunning={focusRunning} reduced={reduced} />
+        <Lights focusRunning={focusRunning} reduced={reduced} />
+        <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={!lowQuality} />
+        <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} />
         <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={nextLine} /></Suspense>
       </Canvas>
     </StageBoundary>
     <div className="speech-display"><SpeechHUD line={line} reduced={reduced} />
       <button className="speech-next" onClick={nextLine} aria-label="Next motivation line">Next signal →</button></div>
-    <div className="stage-caption" aria-live="polite">{hover || month + ' · Drag to orbit · Select a day ring'}</div>
+    <div className="stage-caption" ref={caption} aria-live="polite">{month + ' · Drag to orbit · Select a day ring'}</div>
   </div>
 }
 

@@ -301,6 +301,7 @@ main:has(.command-grid){max-width:none}
 .mini-bar i{background:linear-gradient(90deg,#4ECDC4,#E5A93C)}
 
 /* Command Centre hero and lower deck */
+.spatial-deck{--font-body:'Space Grotesk',Inter,Arial,sans-serif;font-family:var(--font-body)}
 .spatial-deck{height:auto;overflow:visible}
 .deck-hero{position:relative;min-height:100dvh}
 .deck-scene{opacity:var(--scene-opacity,1);pointer-events:var(--scene-events,auto)}
@@ -349,7 +350,9 @@ main:has(.command-grid){max-width:none}
   .rank-progress i{transition:none}
 }
 
-.deck-scene{opacity:var(--scene-opacity,1);filter:blur(var(--scene-blur,0px))}
+.deck-scene{opacity:var(--scene-opacity,1);transform:scale(var(--scene-scale,1));transform-origin:center;will-change:transform,opacity}
+.telemetry-chip{backdrop-filter:blur(9px)}
+.deck-scene .spiderman-stage{background:radial-gradient(ellipse at 50% 43%,#0C1118 0%,#080b10 42%,#020305 85%)}
 .deck-scene .spiderman-stage:before{
   transform:translate(-50%,-50%) scale(var(--wordmark-scale,1));
   opacity:var(--wordmark-opacity,1);
@@ -368,6 +371,6 @@ main:has(.command-grid){max-width:none}
   .telemetry-chip:hover,.telemetry-chip:focus-within{transform:none;box-shadow:0 0 14px rgba(78,205,196,.16)}
 }
 @media(prefers-reduced-motion:reduce){
-  .deck-scene{opacity:1!important;filter:none!important}
+  .deck-scene{opacity:1!important;transform:none!important;will-change:auto}
   .deck-scene .spiderman-stage:before{transform:translate(-50%,-50%)!important;opacity:1!important}
 }

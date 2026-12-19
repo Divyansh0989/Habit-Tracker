@@ -14,7 +14,7 @@ export function useCommandChoreography(root) {
     const clear = () => {
       context?.revert()
       progress.current = 0
-      for (const property of ['--scene-opacity', '--scene-blur', '--wordmark-scale', '--wordmark-opacity', '--scene-events']) {
+      for (const property of ['--scene-opacity', '--scene-scale', '--wordmark-scale', '--wordmark-opacity', '--scene-events']) {
         element.style.removeProperty(property)
       }
     }
@@ -29,7 +29,7 @@ export function useCommandChoreography(root) {
           const p = state.value
           progress.current = p
           element.style.setProperty('--scene-opacity', String(1 - 0.92 * p))
-          element.style.setProperty('--scene-blur', (4 * p) + 'px')
+          element.style.setProperty('--scene-scale', String(1 + 0.025 * p))
           element.style.setProperty('--wordmark-scale', String(1 + 0.08 * p))
           element.style.setProperty('--wordmark-opacity', String(1 - 0.85 * p))
           element.style.setProperty('--scene-events', p > 0.8 ? 'none' : 'auto')
