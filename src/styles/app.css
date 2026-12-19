@@ -145,3 +145,34 @@ kbd{font:inherit;color:var(--muted);margin-left:5px}
 .speech-display .speech-hud{position:relative;top:auto;left:auto;right:auto;width:100%;overflow-wrap:anywhere}
 .speech-display .speech-next{position:static;margin-top:4px}
 @media(max-width:767px){.speech-display{top:3%;left:auto;right:3%;width:125px}}
+main:has(.command-grid){max-width:none}
+.command-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:0;align-items:start;position:relative;width:calc(100% + 48px);margin-inline:-24px;perspective:none;transform-style:flat;isolation:isolate}
+.command-grid>.orbital-panel{display:contents}
+.command-grid>.orbital-panel:before,.command-grid>.orbital-panel:after{display:none}
+.command-grid .spiderman-stage{grid-column:1/-1;grid-row:1;width:100%;height:calc(100svh - 190px);min-height:470px;max-height:1000px;position:relative;z-index:0;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#0d1219 0%,#080b10 42%,#030405 83%)}
+.command-grid .spiderman-stage:before{content:'CHRONOS ATLAS';position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-family:Arial,Helvetica,sans-serif;font-weight:900;font-size:clamp(42px,13.5vw,260px);letter-spacing:-.075em;white-space:nowrap;color:rgba(230,237,243,.055);pointer-events:none;line-height:1}
+.command-grid .spiderman-stage>div:first-child{position:relative;z-index:1}
+.command-grid>.side-stack{grid-row:1;z-index:2;position:relative;width:clamp(190px,19vw,275px);margin:20px;gap:10px;transform:none}
+.command-grid>.side-stack:first-child{grid-column:1;justify-self:start}
+.command-grid>.side-stack:last-child{grid-column:2;justify-self:end;display:grid;grid-template-columns:1fr}
+.command-grid>.side-stack .panel{background:rgba(10,13,18,.45);border-color:rgba(255,255,255,.08);backdrop-filter:blur(14px)}
+.command-grid .panel-head{background:transparent;border-color:rgba(255,255,255,.08)}
+.command-grid .matrix-controls{grid-column:1/-1;grid-row:2;width:min(900px,calc(100% - 32px));margin:12px auto 0;padding:12px;border-top:1px solid var(--line)}
+.command-grid .speech-display{left:calc(50% + 8%);top:15%;width:clamp(125px,13vw,175px)}
+.command-grid .stage-caption{bottom:10px}
+.command-grid .spiderman-stage:before{font-size:clamp(42px,11.4vw,230px);color:rgba(230,237,243,.045)}
+@media(max-width:1023px){
+  .command-grid>.side-stack{width:clamp(155px,22vw,210px);margin:8px;transform:none}
+  .command-grid .speech-display{left:auto;right:24%;top:4%}
+}
+@media(max-width:767px){
+  .command-grid{display:grid;width:calc(100% + 20px);margin-inline:-10px;grid-template-columns:1fr;gap:10px}
+  .command-grid .spiderman-stage{grid-row:1;grid-column:1;height:68svh;min-height:380px;max-height:620px}
+  .command-grid>.side-stack:first-child,.command-grid>.side-stack:last-child{grid-column:1;width:auto;margin:0 10px;transform:none}
+  .command-grid>.side-stack:first-child{grid-row:2}
+  .command-grid>.side-stack:last-child{grid-row:3}
+  .command-grid .matrix-controls{grid-row:4;grid-column:1}
+  .command-grid .speech-display{right:3%;top:3%;width:120px}
+  .command-grid>.side-stack .panel{backdrop-filter:none}
+  .command-grid .spiderman-stage:before{top:38%;font-size:10vw}
+}

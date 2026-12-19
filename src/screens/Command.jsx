@@ -67,11 +67,12 @@ export function Command({data,update,route,go}) {
         <Panel title="Focus Timer" code="T−01"><div id="focus-timer"><FocusTimer minutes={data.settings.focusMinutes} onRecord={recordFocus} onRunningChange={setFocusRunning}/></div></Panel>
         <Panel title="Wellness Spectrogram" code="MAP.02"><Heatmap records={data.wellness} month={month} onSelect={setWellDay}/>{wellDay&&<div><small>{wellDay}</small>{['Sleep','Nutrition','Energy','Activity'].map(k=><label key={k}>{k}<select value={data.wellness?.[wellDay]?.[k]??0} onChange={e=>update(d=>{d.wellness??={};d.wellness[wellDay]??={};d.wellness[wellDay][k]=+e.target.value})}>{[0,1,2,3].map(n=><option key={n}>{n}</option>)}</select></label>)}<button onClick={()=>setWellDay('')}>Done</button></div>}</Panel>
       </div>
-      <section className="orbital-panel"><div className="orbit-heading"><span>ORBITAL HABIT MATRIX</span><label><input aria-label="Selected month" type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setEdit(null)}}}/></label></div>
+      <section className="orbital-panel">
         <React.Suspense fallback={<div className="spiderman-stage stage-loading">Loading 3D stage…</div>}><SpidermanCenterpiece3D rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning}
           quotes={data.principles.filter(p=>p.pinned).map(p=>p.text)} completion={completion}
           onWedge={(id,day)=>setEdit({id,day})}
           fallback={<Orbit route={route} onNavigate={go} rings={rings} dayCount={daysInMonth(month)} onWedge={(id,day)=>setEdit({id,day})}/>}/></React.Suspense>
+        <div className="matrix-controls"><div className="orbit-heading"><span>ORBITAL HABIT MATRIX</span><label><input aria-label="Selected month" type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setEdit(null)}}}/></label></div>
         <div className="matrix-access"><label>Habit & day
           <select aria-label="Select habit and day" value={edit?edit.id+'|'+edit.day:''} onChange={e=>{if(e.target.value){const [id,day]=e.target.value.split('|');setEdit({id,day:Number(day)})}else setEdit(null)}}>
             <option value="">Select a day…</option>{rings.flatMap(h=>Array.from({length:daysInMonth(month)},(_,i)=><option key={h.id+'|'+(i+1)} value={h.id+'|'+(i+1)}>{h.name} · {i+1}</option>))}
@@ -82,7 +83,7 @@ export function Command({data,update,route,go}) {
         {edit&&<div className="inline-editor"><div className="readout"><b>{selected?.name} · {month}-{String(edit.day).padStart(2,'0')}</b><button onClick={()=>setEdit(null)}>Close</button></div>
           <div className="actions">{['Completed','Partial','Skipped',''].map(s=><button className={(entry?.status||'')===s?'active':''} key={s} onClick={()=>saveEdit(s,entry?.note||'')}>{s||'Empty'}</button>)}</div>
           <label>Notes<input value={entry?.note||''} onChange={e=>saveEdit(entry?.status||'Partial',e.target.value)}/></label></div>}
-      </section>
+        </div></section>
       <div className="side-stack">
         <Panel title="Reading Progress" code="ARC.03"><Gauge value={pct} label={<><Count value={pct}/>%</>} sub={book?.title||'NO ACTIVE BOOK'}/><div className="readout"><span>PAGES</span><b>{book?.pages||0} / {book?.total||0}</b></div><button className="text-button" onClick={()=>go('/reading')}>Open reading room →</button></Panel>
         <Panel title="Weekday Schedule" code="NODES.04"><Nodes selected={weekday} onSelect={i=>{setWeekday(i);setScheduleEdit(-1);setScheduleText('')}}/><div className="readout"><span>{dayNames[weekday]}</span><b>{data.schedule?.[weekday]?.length||0} BLOCKS</b></div>

@@ -57,8 +57,14 @@ function relaxPose(obj: THREE.Object3D) {
     posed = true
   }
   const spine = find(/^spine_03/i)
-  const head = find(/^head(?:_|$)/i)
-  return { posed, spine, head }
+  const head = find(/head|cranium/i)
+  const neck = find(/neck/i)
+  if (import.meta.env.DEV) {
+    const names: string[] = []
+    obj.traverse(n => { if (/head|neck|spine|upper/i.test(n.name)) names.push(n.name) })
+    console.debug('Hero rig nodes', names)
+  }
+  return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
 }
 
 function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
@@ -89,7 +95,12 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
     const center = box.getCenter(new THREE.Vector3())
     const restSpine = rig.spine?.quaternion.clone()
     const restHead = rig.head?.quaternion.clone()
+    const tracking = [rig.head, rig.neck].filter((bone): bone is THREE.Bone => !!bone).map(bone => {
+      const parent = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion()
+      return { bone, rest: bone.quaternion.clone(), parent, inverse: parent.clone().invert(), target: new THREE.Quaternion() }
+    })
     return { obj, rig, restSpine, restHead, breath: new THREE.Quaternion(), turn: new THREE.Quaternion(),
+      tracking,
       breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler(),
       scale: size.y > 0 ? HERO_HEIGHT / size.y : 1, offset: [-center.x, -box.min.y, -center.z] as [number, number, number] }
   }, [gltf.scene])
@@ -104,8 +115,9 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
     const smooth = smoothPointer.current
     smooth.x += (pointer.current.x - smooth.x) * 0.06
     smooth.y += (pointer.current.y - smooth.y) * 0.06
-    const target = reduced ? 0 : smooth.x * 0.08
-    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, (normalized.rig.posed ? -0.18 : MODEL_Y_ROTATION) + target, 4, delta)
+    const hasTracking = normalized.tracking.length > 0
+    const target = reduced ? 0 : smooth.x * (hasTracking ? 0.08 : 0.28)
+    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target, 4, delta)
     group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, focusRunning ? 0.045 : 0, 4, delta)
     const { spine, head } = normalized.rig
     if (spine && normalized.restSpine) {
@@ -113,12 +125,18 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
       normalized.breath.setFromEuler(normalized.breathEuler)
       spine.quaternion.copy(normalized.restSpine).multiply(normalized.breath)
     }
-    if (head && normalized.restHead) {
+    if (hasTracking) {
       const elapsed = performance.now() - reaction.current
       const nod = !reduced && elapsed < 650 ? Math.sin(elapsed / 650 * Math.PI) * 0.12 : 0
-      normalized.turnEuler.set(nod + (reduced ? 0 : -smooth.y * 0.035), reduced ? 0.025 : smooth.x * 0.09, 0.025)
-      normalized.turn.setFromEuler(normalized.turnEuler)
-      head.quaternion.copy(normalized.restHead).multiply(normalized.turn)
+      for (const track of normalized.tracking) {
+        const weight = normalized.tracking.length === 1 ? 1 : track.bone === head ? 0.65 : 0.35
+        normalized.turnEuler.set(nod + (reduced ? 0 : -smooth.y * 0.28 * weight), reduced ? 0 : smooth.x * 0.55 * weight, 0)
+        normalized.turn.setFromEuler(normalized.turnEuler)
+        track.target.copy(track.inverse).multiply(normalized.turn).multiply(track.parent).multiply(track.rest)
+        track.bone.quaternion.slerp(track.target, 1 - Math.pow(0.92, delta * 60))
+      }
+    } else if (!reduced) {
+      group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.28, 4, delta)
     }
   })
   return <group position={[0, -1.6, 0]} onClick={e => { e.stopPropagation(); onSelect() }}><group ref={group}>
@@ -138,9 +156,10 @@ function Lights({ focusRunning }: { focusRunning: boolean }) {
   })
   return <>
     <ambientLight ref={ambient} color="#5B7387" intensity={0.45} />
-    <directionalLight color="#FFE4B8" intensity={1.8} position={[3, 5, 5]} />
-    <directionalLight ref={rim} color="#4ECDC4" intensity={2.6} position={[-3, 2, -3]} />
-    <directionalLight color="#4ECDC4" intensity={1.1} position={[3, 1, -3]} />
+    <directionalLight color="#FFF1D6" intensity={1.6} position={[3, 5, 5]} />
+    <directionalLight color="#D4E8FF" intensity={0.65} position={[-2, 2, 5]} />
+    <directionalLight ref={rim} color="#4ECDC4" intensity={3.5} position={[-3.5, 3.2, -3]} />
+    <directionalLight color="#E5A93C" intensity={2.8} position={[3.5, 2.2, -2.5]} />
     <pointLight ref={bounce} color="#E5A93C" intensity={1.2} position={[0, -1.1, 0.4]} />
   </>
 }
@@ -194,10 +213,12 @@ function useRadialTexture() {
   return texture
 }
 
-function Atmosphere({ reduced }: { reduced: boolean }) {
+function Atmosphere({ reduced, pointer }: { reduced: boolean; pointer: React.RefObject<{ x: number; y: number }> }) {
   const halo = useRadialTexture()
   const rings = useRef<THREE.Group>(null)
   const particles = useRef<THREE.Points>(null)
+  const glow = useRef<THREE.Mesh>(null)
+  const spot = useRef<THREE.PointLight>(null)
   const geometry = useMemo(() => {
     const positions = new Float32Array(160 * 3)
     const colors = new Float32Array(160 * 3)
@@ -223,15 +244,24 @@ function Atmosphere({ reduced }: { reduced: boolean }) {
     return g
   }, [])
   useEffect(() => () => { geometry.dispose(); dashes.dispose() }, [geometry, dashes])
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     if (reduced) return
     const t = clock.elapsedTime
+    if (glow.current) {
+      glow.current.position.x = THREE.MathUtils.damp(glow.current.position.x, pointer.current.x * 0.3, 4, delta)
+      glow.current.position.y = THREE.MathUtils.damp(glow.current.position.y, 0.25 + pointer.current.y * 0.2, 4, delta)
+    }
+    if (spot.current) {
+      spot.current.position.x = THREE.MathUtils.damp(spot.current.position.x, pointer.current.x * 2, 4, delta)
+      spot.current.position.y = THREE.MathUtils.damp(spot.current.position.y, 1 + pointer.current.y, 4, delta)
+    }
     if (rings.current) rings.current.rotation.z = Math.sin(t * 0.12) * 0.16
     if (particles.current) particles.current.position.x = Math.sin(t * 0.16) * 0.06
   })
   return <>
-    <fog attach="fog" args={['#0A0B0D', 6.5, 16]} />
-    <mesh position={[0, 0.25, -1.1]}>
+    <fog attach="fog" args={['#05070A', 7, 18]} />
+    <pointLight ref={spot} color="#4ECDC4" intensity={0.7} position={[0, 1, -1.5]} />
+    <mesh ref={glow} position={[0, 0.25, -1.1]}>
       <planeGeometry args={[5.8, 5.8]} />
       <meshBasicMaterial map={halo} color="#4ECDC4" transparent opacity={0.25} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
     </mesh>
@@ -376,7 +406,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
         fallback={fallback}>
         <CameraFit />
         <Lights focusRunning={focusRunning} />
-        <Atmosphere reduced={reduced} />
+        <Atmosphere reduced={reduced} pointer={pointer} />
         <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={setHover} reduced={reduced} reaction={reaction} />
         <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={nextLine} /></Suspense>
       </Canvas>
