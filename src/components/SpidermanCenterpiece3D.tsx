@@ -5,8 +5,9 @@ import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
-const MODEL_Y_ROTATION = 0
+const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
+const HERO_HEIGHT = 3.5
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -23,6 +24,41 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
+function relaxPose(obj: THREE.Object3D) {
+  const bones: THREE.Bone[] = []
+  obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
+  const find = (pattern: RegExp) => bones.find(b => pattern.test(b.name) && !/twist|deform|base/i.test(b.name))
+  const moveToward = (bone: THREE.Bone | undefined, child: THREE.Bone | undefined, direction: THREE.Vector3) => {
+    if (!bone || !child) return
+    obj.updateMatrixWorld(true)
+    const origin = bone.getWorldPosition(new THREE.Vector3())
+    const current = child.getWorldPosition(new THREE.Vector3()).sub(origin).normalize()
+    if (current.lengthSq() < 0.5) return
+    const world = bone.getWorldQuaternion(new THREE.Quaternion())
+    const parent = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion()
+    const delta = new THREE.Quaternion().setFromUnitVectors(current, direction.normalize())
+    bone.quaternion.copy(parent.invert().multiply(delta).multiply(world))
+    bone.updateMatrixWorld(true)
+  }
+  let posed = false
+  for (const side of ['l', 'r'] as const) {
+    const upper = find(new RegExp('^(upperarm_' + side + '|(?:left|right)upperarm)', 'i'))
+    const lower = find(new RegExp('^(lowerarm_' + side + '|forearm_' + side + '|(?:left|right)forearm)', 'i'))
+    const hand = find(new RegExp('^hand_' + side, 'i'))
+    if (!upper || !lower) continue
+    obj.updateMatrixWorld(true)
+    const a = upper.getWorldPosition(new THREE.Vector3())
+    const b = lower.getWorldPosition(new THREE.Vector3())
+    const sign = Math.sign(b.x - a.x) || (side === 'l' ? 1 : -1)
+    moveToward(upper, lower, new THREE.Vector3(sign * 0.22, -1, 0.04))
+    moveToward(lower, hand, new THREE.Vector3(sign * 0.12, -1, side === 'l' ? 0.32 : 0.23))
+    posed = true
+  }
+  const spine = find(/^spine_03/i)
+  const head = find(/^head(?:_|$)/i)
+  return { posed, spine, head }
+}
+
 function Model({ reduced, focusRunning }: { reduced: boolean; focusRunning: boolean }) {
   const gltf = useGLTF(MODEL_URL)
   const group = useRef<THREE.Group>(null)
@@ -36,12 +72,17 @@ function Model({ reduced, focusRunning }: { reduced: boolean; focusRunning: bool
         node.frustumCulled = false
       }
     })
+    const rig = relaxPose(obj)
+    if (!rig.posed) console.info('No matching arm rig. Model nodes:', (() => { const names: string[] = []; obj.traverse(n => names.push(n.name)); return names })())
     obj.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
-    const extent = Math.max(size.x, size.y, size.z)
-    return { obj, scale: extent > 0 ? 2.6 / extent : 1, offset: [-center.x, -box.min.y, -center.z] as [number, number, number] }
+    const restSpine = rig.spine?.quaternion.clone()
+    const restHead = rig.head?.quaternion.clone()
+    return { obj, rig, restSpine, restHead, breath: new THREE.Quaternion(), turn: new THREE.Quaternion(),
+      breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler(),
+      scale: size.y > 0 ? HERO_HEIGHT / size.y : 1, offset: [-center.x, -box.min.y, -center.z] as [number, number, number] }
   }, [gltf.scene])
   useEffect(() => {
     if (reduced || !names.length) return
@@ -51,12 +92,21 @@ function Model({ reduced, focusRunning }: { reduced: boolean; focusRunning: bool
   }, [actions, names, reduced])
   useFrame(({ clock, pointer }, delta) => {
     if (!group.current) return
-    const target = reduced ? 0 : pointer.x * 0.14
-    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target, 4, delta)
-    // Scale around the grounded origin so the feet stay on the plate.
-    group.current.scale.y = !reduced && !names.length ? 1 + Math.sin(clock.elapsedTime * 1.6) * 0.004 : 1
+    const target = reduced ? 0 : pointer.x * 0.08
+    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, (normalized.rig.posed ? -0.18 : MODEL_Y_ROTATION) + target, 4, delta)
+    const { spine, head } = normalized.rig
+    if (spine && normalized.restSpine) {
+      normalized.breathEuler.set(0, 0, reduced ? 0 : Math.sin(clock.elapsedTime * 1.5) * 0.009)
+      normalized.breath.setFromEuler(normalized.breathEuler)
+      spine.quaternion.copy(normalized.restSpine).multiply(normalized.breath)
+    }
+    if (head && normalized.restHead) {
+      normalized.turnEuler.set(0, reduced ? 0.025 : pointer.x * 0.06, 0.025)
+      normalized.turn.setFromEuler(normalized.turnEuler)
+      head.quaternion.copy(normalized.restHead).multiply(normalized.turn)
+    }
   })
-  return <group position={[0, -1.2, 0]}><group ref={group}>
+  return <group position={[0, -1.4, 0]}><group ref={group}>
     <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
   </group></group>
 }
@@ -67,13 +117,14 @@ function Lights({ focusRunning }: { focusRunning: boolean }) {
   const colors = useMemo(() => ({ cyan: new THREE.Color('#4ECDC4'), amber: new THREE.Color('#E5A93C') }), [])
   useFrame((_, delta) => {
     if (rim.current) rim.current.color.lerp(focusRunning ? colors.amber : colors.cyan, 1 - Math.exp(-3 * delta))
-    if (bounce.current) bounce.current.intensity = THREE.MathUtils.damp(bounce.current.intensity, focusRunning ? 1.5 : 0.9, 3, delta)
+    if (bounce.current) bounce.current.intensity = THREE.MathUtils.damp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, 3, delta)
   })
   return <>
     <ambientLight color="#5B7387" intensity={0.45} />
-    <directionalLight color="#FFE2B5" intensity={1.4} position={[3, 5, 5]} />
-    <directionalLight ref={rim} color="#4ECDC4" intensity={1.8} position={[-3, 2, -3]} />
-    <pointLight ref={bounce} color="#E5A93C" intensity={0.9} position={[0, -1, 0.4]} />
+    <directionalLight color="#FFE4B8" intensity={1.8} position={[3, 5, 5]} />
+    <directionalLight ref={rim} color="#4ECDC4" intensity={2.6} position={[-3, 2, -3]} />
+    <directionalLight color="#4ECDC4" intensity={1.1} position={[3, 1, -3]} />
+    <pointLight ref={bounce} color="#E5A93C" intensity={1.2} position={[0, -1.1, 0.4]} />
   </>
 }
 
@@ -82,25 +133,125 @@ function CameraFit() {
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null)
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
-    const distance = Math.max(8.8, 2.45 * 1.12 / (Math.tan(THREE.MathUtils.degToRad(18)) * aspect))
-    camera.position.set(0, 1.85, Math.max(aspect < 0.85 ? 9.5 : 8.8, distance))
-    camera.lookAt(0, -0.1, 0)
-    controls.current?.target.set(0, -0.1, 0)
+    let distance = 6.2
+    const sample = new THREE.Vector3()
+    const tilt = -Math.PI * 0.42
+    for (; distance < 20; distance += 0.1) {
+      camera.position.set(0, 1.35, distance)
+      camera.lookAt(0, 0.35, 0)
+      camera.updateMatrixWorld()
+      let fits = true
+      for (let i = 0; i < 64; i++) {
+        const a = i / 64 * Math.PI * 2
+        const y = 2.3 * Math.sin(a)
+        sample.set(2.3 * Math.cos(a), -1.45 + y * Math.cos(tilt), y * Math.sin(tilt)).project(camera)
+        if (Math.abs(sample.x) > 0.93 || Math.abs(sample.y) > 0.93) { fits = false; break }
+      }
+      sample.set(0, 2.1, 0).project(camera)
+      if (fits && sample.y < 0.9) break
+    }
+    controls.current?.target.set(0, 0.35, 0)
     controls.current?.update()
     invalidate()
   }, [camera, size.width, size.height, invalidate])
-  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, -0.1, 0]}
+  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.35, 0]}
     maxPolarAngle={Math.PI * 0.56} minPolarAngle={Math.PI * 0.24}
     maxAzimuthAngle={0.6} minAzimuthAngle={-0.6} enableDamping dampingFactor={0.06} />
 }
 
-function Pedestal({ rings, dayCount, onWedge, onHover }: Pick<Props, 'rings' | 'dayCount' | 'onWedge'> & {
+function useRadialTexture() {
+  const texture = useMemo(() => {
+    const size = 64
+    const pixels = new Uint8Array(size * size * 4)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const r = Math.hypot((x + 0.5) / size * 2 - 1, (y + 0.5) / size * 2 - 1)
+      const i = (y * size + x) * 4
+      pixels[i] = pixels[i + 1] = pixels[i + 2] = 255
+      pixels[i + 3] = Math.round(255 * Math.max(0, 1 - r) ** 2)
+    }
+    const map = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat)
+    map.needsUpdate = true
+    return map
+  }, [])
+  useEffect(() => () => texture.dispose(), [texture])
+  return texture
+}
+
+function Atmosphere({ reduced }: { reduced: boolean }) {
+  const halo = useRadialTexture()
+  const rings = useRef<THREE.Group>(null)
+  const particles = useRef<THREE.Points>(null)
+  const geometry = useMemo(() => {
+    const positions = new Float32Array(160 * 3)
+    const colors = new Float32Array(160 * 3)
+    const palette = [new THREE.Color('#4ECDC4'), new THREE.Color('#E5A93C'), new THREE.Color('#617489')]
+    let seed = 137
+    const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
+    for (let i = 0; i < 160; i++) {
+      positions.set([(random() - 0.5) * 7, (random() - 0.5) * 5.5, -3.5 + random() * 5], i * 3)
+      palette[i % 3].toArray(colors, i * 3)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    return g
+  }, [])
+  const dashes = useMemo(() => {
+    const points: number[] = []
+    for (let i = 0; i < 100; i++) {
+      for (const a of [i * Math.PI * 2 / 100, (i + 0.55) * Math.PI * 2 / 100]) points.push(Math.cos(a), Math.sin(a), 0)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+    return g
+  }, [])
+  useEffect(() => () => { geometry.dispose(); dashes.dispose() }, [geometry, dashes])
+  useFrame(({ clock }) => {
+    if (reduced) return
+    const t = clock.elapsedTime
+    if (rings.current) rings.current.rotation.z = Math.sin(t * 0.12) * 0.16
+    if (particles.current) particles.current.position.x = Math.sin(t * 0.16) * 0.06
+  })
+  return <>
+    <fog attach="fog" args={['#0A0B0D', 6.5, 16]} />
+    <mesh position={[0, 0.25, -1.1]}>
+      <planeGeometry args={[5.8, 5.8]} />
+      <meshBasicMaterial map={halo} color="#4ECDC4" transparent opacity={0.25} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+    </mesh>
+    <group ref={rings}>
+      <lineSegments geometry={dashes} position={[0, 0.25, -0.65]} rotation={[0.42, -0.4, 0.3]} scale={1.65}>
+        <lineBasicMaterial color="#4ECDC4" transparent opacity={0.22} depthWrite={false} />
+      </lineSegments>
+      <lineSegments geometry={dashes} position={[0, 0.15, -0.8]} rotation={[-0.38, 0.55, -0.4]} scale={1.8}>
+        <lineBasicMaterial color="#E5A93C" transparent opacity={0.16} depthWrite={false} />
+      </lineSegments>
+    </group>
+    <points ref={particles} geometry={geometry}>
+      <pointsMaterial size={0.018} vertexColors transparent opacity={0.45} depthWrite={false} />
+    </points>
+  </>
+}
+
+function Pedestal({ rings, dayCount, onWedge, onHover, reduced }: Pick<Props, 'rings' | 'dayCount' | 'onWedge'> & {
   onHover: (value: string) => void
+  reduced: boolean
 }) {
   const [hover, setHover] = useState('')
+  const shadow = useRadialTexture()
+  const core = useRef<THREE.MeshBasicMaterial>(null)
+  useFrame(({ clock }) => {
+    if (core.current && !reduced)
+      core.current.opacity = 0.45 + Math.sin(clock.elapsedTime * 1.4) * 0.08
+  })
   const width = Math.min(0.13, 1.35 / Math.max(1, rings.length) * 0.72)
-  return <group position={[0, -1.25, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
+  return <group position={[0, -1.45, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
     <mesh><circleGeometry args={[0.66, 64]} /><meshBasicMaterial color="#101b22" side={THREE.DoubleSide} /></mesh>
+    <mesh position={[0, 0, 0.035]} scale={[1.1, 0.72, 1]}>
+      <planeGeometry args={[1, 1]} /><meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} />
+    </mesh>
+    <mesh position={[0, 0, 0.04]}><ringGeometry args={[0.53, 0.54, 96]} />
+      <meshBasicMaterial ref={core} color="#E5A93C" transparent opacity={0.45} side={THREE.DoubleSide} />
+    </mesh>
     {[0.68, 2.15, 2.26].map(r => <mesh key={r}>
       <ringGeometry args={[r, r + 0.012, 128]} /><meshBasicMaterial color="#4ECDC4" transparent opacity={0.42} side={THREE.DoubleSide} />
     </mesh>)}
@@ -132,12 +283,13 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, o
   }, [])
   return <div className="spiderman-stage">
     <StageBoundary fallback={fallback}>
-      <Canvas camera={{ position: [0, 1.85, 7.2], fov: 36 }} dpr={[1, 1.5]}
+      <Canvas camera={{ position: [0, 1.35, 6.2], fov: 36 }} dpr={[1, 1.5]}
         frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true }}
         fallback={fallback}>
         <CameraFit />
         <Lights focusRunning={focusRunning} />
-        <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={setHover} />
+        <Atmosphere reduced={reduced} />
+        <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={setHover} reduced={reduced} />
         <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} /></Suspense>
       </Canvas>
     </StageBoundary>
