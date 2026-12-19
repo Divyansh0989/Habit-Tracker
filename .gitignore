@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.playwright-mcp/
+.agents/
+*.log
+.env
+.env.*
+!.env.example
