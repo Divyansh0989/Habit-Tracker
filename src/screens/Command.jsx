@@ -2,6 +2,7 @@ import React, {useState,useEffect} from 'react'
 import {Panel,Orbit,Wave,Gauge,Nodes,Heatmap,Count} from '../components/Instrument'
 import {dateKey,daysInMonth} from '../data/seed'
 import {NextActions} from '../components/NextActions'
+import {useCommandChoreography} from '../hooks/useCommandChoreography'
 const SpidermanCenterpiece3D=React.lazy(()=>import('../components/SpidermanCenterpiece3D').then(m=>({default:m.SpidermanCenterpiece3D})))
 function useFocusClock(minutes,onRecord) {
   const [duration,setDuration]=useState(minutes),[left,setLeft]=useState(minutes*60),[running,setRunning]=useState(false)
@@ -38,9 +39,9 @@ function Chip({id,detail,open,children,side}) {
     <button className="chip-main" onClick={()=>open(id)} aria-haspopup="dialog"><small>{labels[id]}</small><strong>{detail}</strong>{children}</button>
   </div>
 }
-const HeroStage=React.memo(function HeroStage({rings,dayCount,month,focusRunning,quotes,completion,onWedge,route,go}){
+const HeroStage=React.memo(function HeroStage({rings,dayCount,month,focusRunning,quotes,completion,onWedge,route,go,scrollProgress}){
   return <div className="deck-scene"><React.Suspense fallback={<div className="spiderman-stage stage-loading">Loading 3D stage…</div>}>
-    <SpidermanCenterpiece3D rings={rings} dayCount={dayCount} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={onWedge}
+    <SpidermanCenterpiece3D rings={rings} dayCount={dayCount} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={onWedge} scrollProgress={scrollProgress}
       fallback={<Orbit route={route} onNavigate={go} rings={rings} dayCount={dayCount} onWedge={onWedge}/>}/>
   </React.Suspense></div>
 })
@@ -51,20 +52,7 @@ export function Command({data,update,route,go}) {
   const [completion,setCompletion]=useState(0)
   const [inspector,setInspector]=useState(null)
   const deck=React.useRef(null)
-  useEffect(()=>{
-    let frame=0
-    const updateScene=()=>{
-      frame=0
-      const progress=Math.min(1,Math.max(0,window.scrollY/window.innerHeight))
-      deck.current?.style.setProperty('--scene-opacity',String(1-progress*.88))
-      deck.current?.style.setProperty('--scene-events',progress>.8?'none':'auto')
-    }
-    const onScroll=()=>{if(!frame)frame=requestAnimationFrame(updateScene)}
-    updateScene()
-    window.addEventListener('scroll',onScroll,{passive:true})
-    window.addEventListener('resize',onScroll)
-    return ()=>{window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onScroll);cancelAnimationFrame(frame)}
-  },[])
+  const scrollProgress=useCommandChoreography(deck)
   const dialog=React.useRef(null)
   useEffect(()=>{
     const d=dialog.current
@@ -100,8 +88,8 @@ export function Command({data,update,route,go}) {
   const shiftMonth=n=>{const [y,m]=month.split('-').map(Number);setMonth(dateKey(new Date(y,m-1+n,1)).slice(0,7));setEdit(null);setInspector(null)}
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
   return <div className="spatial-deck" ref={deck}>
-    <section className="deck-hero" aria-label="Command Centre hero">
-    <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={openHabit} route={route} go={go}/>
+    <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
+    <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={openHabit} route={route} go={go} scrollProgress={scrollProgress}/>
     <svg className="deck-tethers" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
       <path d="M155 125 H235 L400 200 M155 285 H245 L390 290 M155 440 H250 L405 385 M845 145 H765 L600 215 M845 420 H760 L610 380"/>
       {[[400,200],[390,290],[405,385],[600,215],[610,380]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r="2.5"/>)}
@@ -134,6 +122,8 @@ export function Command({data,update,route,go}) {
       </div>
     </dialog>
     <section className="archive-lower-deck habit-inspector-body" id="habits-rankings" aria-label="Habits and rankings">
+          <span className="deck-beam" aria-hidden="true"/>
+          <div className="lower-deck-heading"><h2>Habits &amp; Rankings</h2><button onClick={()=>scrollToDeck('command-stage')}>↑ Back to Stage</button></div>
           <div className="matrix-toolbar"><div className="orbit-heading"><span>ORBITAL HABIT MATRIX</span><label><input aria-label="Selected month" type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setEdit(null)}}}/></label></div>
             <label>Habit &amp; day<select aria-label="Select habit and day" value={edit?edit.id+'|'+edit.day:''} onChange={e=>{if(e.target.value){const [id,day]=e.target.value.split('|');setEdit({id,day:Number(day)})}else setEdit(null)}}><option value="">Select a day…</option>{rings.flatMap(h=>Array.from({length:daysInMonth(month)},(_,i)=><option key={h.id+'|'+i} value={h.id+'|'+(i+1)}>{h.name} · {i+1}</option>))}</select></label>
             <button className="btn-amber" onClick={()=>setHabitForm({name:'',target:30,unit:'min'})}>+ New Habit</button></div>

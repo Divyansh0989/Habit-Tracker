@@ -17,6 +17,7 @@ type Props = {
   focusRunning: boolean
   quotes?: string[]
   completion?: number
+  scrollProgress: React.RefObject<number>
   onWedge: (id: string, day: number) => void
   fallback: React.ReactNode
 }
@@ -165,9 +166,11 @@ function Lights({ focusRunning }: { focusRunning: boolean }) {
   </>
 }
 
-function CameraFit() {
+function CameraFit({ scrollProgress }: { scrollProgress: React.RefObject<number> }) {
   const { camera, size, invalidate } = useThree()
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null)
+  const previousProgress = useRef(0)
+  const direction = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
     let distance = 4.9
@@ -188,9 +191,22 @@ function CameraFit() {
       if (fits && sample.y < 0.9) break
     }
     controls.current?.target.set(0, 0.65, 0)
+    previousProgress.current = 0
     controls.current?.update()
     invalidate()
   }, [camera, size.width, size.height, invalidate])
+  useFrame(() => {
+    const orbit = controls.current
+    if (!orbit) return
+    const change = scrollProgress.current - previousProgress.current
+    if (Math.abs(change) < 0.00001) return
+    previousProgress.current = scrollProgress.current
+    direction.copy(camera.position).sub(orbit.target).normalize()
+    camera.position.addScaledVector(direction, change * 0.65)
+    camera.position.y += change * 0.2
+    orbit.target.y += change * 0.2
+    orbit.update()
+  })
   return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.65, 0]}
     maxPolarAngle={Math.PI * 0.56} minPolarAngle={Math.PI * 0.24}
     maxAzimuthAngle={0.6} minAzimuthAngle={-0.6} enableDamping dampingFactor={0.06} />
@@ -356,7 +372,7 @@ function SpeechHUD({ line, reduced }: { line: string; reduced: boolean }) {
   </aside>
 }
 
-export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, quotes = [], completion = 0, onWedge, fallback }: Props) {
+export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, quotes = [], completion = 0, onWedge, fallback, scrollProgress }: Props) {
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [hover, setHover] = useState('')
   const pointer = useRef({ x: 0, y: 0 })
@@ -406,7 +422,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
       <Canvas camera={{ position: [0, 1.35, 4.9], fov: 38 }} dpr={[1, 1.5]}
         frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true }}
         fallback={fallback}>
-        <CameraFit />
+        <CameraFit scrollProgress={scrollProgress} />
         <Lights focusRunning={focusRunning} />
         <Atmosphere reduced={reduced} pointer={pointer} />
         <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={setHover} reduced={reduced} reaction={reaction} />
