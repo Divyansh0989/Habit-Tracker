@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { StageSurroundings } from './StageSurroundings'
 
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
 const MODEL_Y_ROTATION = -0.18
@@ -260,6 +261,7 @@ function Atmosphere({ reduced, pointer }: { reduced: boolean; pointer: React.Ref
   })
   return <>
     <fog attach="fog" args={['#040608', 6.5, 16]} />
+    <StageSurroundings halo={halo} reduced={reduced} pointer={pointer} />
     <pointLight ref={spot} color="#4ECDC4" intensity={0.7} position={[0, 1, -1.5]} />
     <mesh ref={glow} position={[0, 0.25, -1.1]}>
       <planeGeometry args={[5.8, 5.8]} />

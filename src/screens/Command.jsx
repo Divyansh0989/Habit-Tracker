@@ -44,9 +44,27 @@ const HeroStage=React.memo(function HeroStage({rings,dayCount,month,focusRunning
       fallback={<Orbit route={route} onNavigate={go} rings={rings} dayCount={dayCount} onWedge={onWedge}/>}/>
   </React.Suspense></div>
 })
+function scrollToDeck(id) {
+  requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'}))
+}
 export function Command({data,update,route,go}) {
   const [completion,setCompletion]=useState(0)
   const [inspector,setInspector]=useState(null)
+  const deck=React.useRef(null)
+  useEffect(()=>{
+    let frame=0
+    const updateScene=()=>{
+      frame=0
+      const progress=Math.min(1,Math.max(0,window.scrollY/window.innerHeight))
+      deck.current?.style.setProperty('--scene-opacity',String(1-progress*.88))
+      deck.current?.style.setProperty('--scene-events',progress>.8?'none':'auto')
+    }
+    const onScroll=()=>{if(!frame)frame=requestAnimationFrame(updateScene)}
+    updateScene()
+    window.addEventListener('scroll',onScroll,{passive:true})
+    window.addEventListener('resize',onScroll)
+    return ()=>{window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onScroll);cancelAnimationFrame(frame)}
+  },[])
   const dialog=React.useRef(null)
   useEffect(()=>{
     const d=dialog.current
@@ -75,13 +93,14 @@ export function Command({data,update,route,go}) {
   })
   const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
   const quotes=React.useMemo(()=>data.principles.filter(p=>p.pinned).map(p=>p.text),[data.principles])
-  const openHabit=React.useCallback((id,day)=>{setEdit({id,day});setInspector('habits')},[])
+  const openHabit=React.useCallback((id,day)=>{setEdit({id,day});scrollToDeck('habit-day-editor')},[])
   const today=dateKey(),todayIndex=(new Date().getDay()+6)%7
   const wellnessCount=['Sleep','Nutrition','Energy','Activity'].filter(k=>data.wellness?.[today]?.[k]!=null).length
   const totalFocus=focus.reduce((n,f)=>n+f.minutes,0)
   const shiftMonth=n=>{const [y,m]=month.split('-').map(Number);setMonth(dateKey(new Date(y,m-1+n,1)).slice(0,7));setEdit(null);setInspector(null)}
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
-  return <div className="spatial-deck">
+  return <div className="spatial-deck" ref={deck}>
+    <section className="deck-hero" aria-label="Command Centre hero">
     <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={openHabit} route={route} go={go}/>
     <svg className="deck-tethers" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
       <path d="M155 125 H235 L400 200 M155 285 H245 L390 290 M155 440 H250 L405 385 M845 145 H765 L600 215 M845 420 H760 L610 380"/>
@@ -96,10 +115,11 @@ export function Command({data,update,route,go}) {
     </div>
     <div className="deck-dock" aria-label="Habit controls">
       <button aria-label="Previous month" onClick={()=>shiftMonth(-1)}>←</button><span>{monthLabel}</span><button aria-label="Next month" onClick={()=>shiftMonth(1)}>→</button>
-      <button className="dock-new" onClick={()=>{setHabitForm({name:'',target:30,unit:'min'});setInspector('habits')}}>+ New Habit</button>
-      <button onClick={()=>setInspector('habits')}>Habits &amp; Rankings</button>
+      <button className="dock-new" onClick={()=>{setHabitForm({name:'',target:30,unit:'min'});scrollToDeck('habits-rankings')}}>+ New Habit</button>
+      <button onClick={()=>scrollToDeck('habits-rankings')}>Habits &amp; Rankings</button>
     </div>
-    <dialog ref={dialog} className={'deck-inspector '+(inspector==='habits'?'habits-inspector':['reading','schedule'].includes(inspector)?'from-right':'from-left')} onCancel={e=>{e.preventDefault();setInspector(null)}} onClose={()=>setInspector(null)}
+    </section>
+    <dialog ref={dialog} className={'deck-inspector '+(['reading','schedule'].includes(inspector)?'from-right':'from-left')} onCancel={e=>{e.preventDefault();setInspector(null)}} onClose={()=>setInspector(null)}
       onClick={e=>{if(e.target===e.currentTarget)setInspector(null)}} aria-labelledby="inspector-title">
       <div className="inspector-content"><header className="inspector-head"><div><small>CHRONOS / INSPECTOR</small><h2 id="inspector-title">{labels[inspector]||'Inspector'}</h2></div><button onClick={()=>setInspector(null)} aria-label="Close inspector">Close ×</button></header>
         <section hidden={inspector!=='focus'}><Panel title="Focus & Study Telemetry" code="CH.01"><Wave values={focus.map(f=>f.minutes)}/><div className="readout"><span>7 DAY FOCUS</span><b>{totalFocus} MIN</b></div>
@@ -111,18 +131,18 @@ export function Command({data,update,route,go}) {
         <section hidden={inspector!=='schedule'}><Panel title="Weekday Schedule" code="NODES.04"><Nodes selected={weekday} onSelect={i=>{setWeekday(i);setScheduleEdit(-1);setScheduleText('')}}/><div className="readout"><span>{dayNames[weekday]}</span><b>{data.schedule?.[weekday]?.length||0} BLOCKS</b></div>
           {(data.schedule?.[weekday]||[]).map((s,i)=><div key={i}><p>{s}</p><button onClick={()=>{setScheduleEdit(i);setScheduleText(s)}}>Edit</button><button onClick={()=>update(d=>{d.schedule[weekday].splice(i,1)})}>Remove</button></div>)}
           <form onSubmit={e=>{e.preventDefault();update(d=>{d.schedule??={};d.schedule[weekday]??=[];if(scheduleEdit<0)d.schedule[weekday].push(scheduleText);else d.schedule[weekday][scheduleEdit]=scheduleText});setScheduleText('');setScheduleEdit(-1)}}><label>Schedule Block<input required value={scheduleText} onChange={e=>setScheduleText(e.target.value)}/></label><button>{scheduleEdit<0?'+ Add Block':'Save Block'}</button></form></Panel></section>
-        <section hidden={inspector!=='habits'} className="habit-inspector-body">
+      </div>
+    </dialog>
+    <section className="archive-lower-deck habit-inspector-body" id="habits-rankings" aria-label="Habits and rankings">
           <div className="matrix-toolbar"><div className="orbit-heading"><span>ORBITAL HABIT MATRIX</span><label><input aria-label="Selected month" type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setEdit(null)}}}/></label></div>
             <label>Habit &amp; day<select aria-label="Select habit and day" value={edit?edit.id+'|'+edit.day:''} onChange={e=>{if(e.target.value){const [id,day]=e.target.value.split('|');setEdit({id,day:Number(day)})}else setEdit(null)}}><option value="">Select a day…</option>{rings.flatMap(h=>Array.from({length:daysInMonth(month)},(_,i)=><option key={h.id+'|'+i} value={h.id+'|'+(i+1)}>{h.name} · {i+1}</option>))}</select></label>
             <button className="btn-amber" onClick={()=>setHabitForm({name:'',target:30,unit:'min'})}>+ New Habit</button></div>
           <div className="orbit-legend">{rings.map((h,i)=><span className="habit-chip" key={h.id}><i className={i%2?'cyan-dot':'amber-dot'}/><b>{h.name}</b><span className="chip-actions"><button onClick={()=>setHabitForm({...h})}>Edit</button><button onClick={()=>setHabitForm({deleteId:h.id,name:h.name})}>Delete</button></span></span>)}</div>
           {habitForm&&(habitForm.deleteId?<div className="inline-editor">Delete {habitForm.name}? <button onClick={()=>{update(d=>{d.habits=d.habits.filter(h=>h.id!==habitForm.deleteId)});setHabitForm(null)}}>Confirm Delete</button><button onClick={()=>setHabitForm(null)}>Cancel</button></div>:<form onSubmit={e=>{e.preventDefault();update(d=>{if(habitForm.id)Object.assign(d.habits.find(h=>h.id===habitForm.id),habitForm);else d.habits.push({...habitForm,id:String(Date.now())})});setHabitForm(null)}}><label>Habit Name<input required value={habitForm.name} onChange={e=>setHabitForm({...habitForm,name:e.target.value})}/></label><label>Daily Target<input type="number" min="1" value={habitForm.target} onChange={e=>setHabitForm({...habitForm,target:+e.target.value})}/></label><button>Save Habit</button><button type="button" onClick={()=>setHabitForm(null)}>Cancel</button></form>)}
-          {edit&&<div className="inline-editor"><div className="readout"><b>{selected?.name} · {month}-{String(edit.day).padStart(2,'0')}</b><button onClick={()=>setEdit(null)}>Close</button></div><div className="actions">{['Completed','Partial','Skipped',''].map(s=><button className={(entry?.status||'')===s?'active':''} key={s} onClick={()=>saveEdit(s,entry?.note||'')}>{s||'Empty'}</button>)}</div><label>Notes<input value={entry?.note||''} onChange={e=>saveEdit(entry?.status||'Partial',e.target.value)}/></label></div>}
-          <NextActions data={data} go={path=>{setInspector(null);go(path)}} onHabit={id=>{setMonth(today.slice(0,7));setEdit({id,day:new Date().getDate()})}} onTimer={()=>setInspector('timer')}/>
-          <Panel title="Habit Rankings & Persistence" code="STAT.05"><div className="table-wrap"><table><thead><tr><th>RANK</th><th>HABIT</th><th>COMPLETION</th><th>CURRENT STREAK</th><th>VOLUME</th></tr></thead><tbody>{rings.slice().sort((a,b)=>count(b)-count(a)).map((h,i)=>{let streak=0;for(let d=new Date().getDate();d>0&&h.days[d]==='Completed';d--)streak++;const total=Object.values(h.days).filter(Boolean).length;return <tr key={h.id}><td>{i+1}</td><td>{h.name}</td><td>{total?Math.round(count(h)/total*100):0}%</td><td>{streak} DAYS</td><td>{count(h)} / {total}</td></tr>})}</tbody></table></div></Panel>
-        </section>
-      </div>
-    </dialog>
+          {edit&&<div className="inline-editor" id="habit-day-editor"><div className="readout"><b>{selected?.name} · {month}-{String(edit.day).padStart(2,'0')}</b><button onClick={()=>setEdit(null)}>Close</button></div><div className="actions">{['Completed','Partial','Skipped',''].map(s=><button className={(entry?.status||'')===s?'active':''} key={s} onClick={()=>saveEdit(s,entry?.note||'')}>{s||'Empty'}</button>)}</div><label>Notes<input value={entry?.note||''} onChange={e=>saveEdit(entry?.status||'Partial',e.target.value)}/></label></div>}
+          <NextActions data={data} go={path=>{setInspector(null);go(path)}} onHabit={id=>{setMonth(today.slice(0,7));setEdit({id,day:new Date().getDate()});scrollToDeck('habit-day-editor')}} onTimer={()=>setInspector('timer')}/>
+          <Panel title="Habit Rankings & Persistence" code="STAT.05"><div className="table-wrap"><table><thead><tr><th>RANK</th><th>HABIT</th><th>COMPLETION</th><th>CURRENT STREAK</th><th>VOLUME</th></tr></thead><tbody>{rings.slice().sort((a,b)=>count(b)-count(a)).map((h,i)=>{let streak=0;for(let d=new Date().getDate();d>0&&h.days[d]==='Completed';d--)streak++;const total=Object.values(h.days).filter(Boolean).length;const percent=total?Math.round(count(h)/total*100):0;return <tr key={h.id}><td>{i+1}</td><td>{h.name}</td><td><span className="rank-completion"><span className="rank-progress" aria-hidden="true"><i style={{width:percent+'%'}}/></span>{percent}%</span></td><td>{streak} DAYS</td><td>{count(h)} / {total}</td></tr>})}</tbody></table></div></Panel>
+    </section>
   </div>
 }
 

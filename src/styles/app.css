@@ -299,3 +299,52 @@ main:has(.command-grid){max-width:none}
 .wide-panel tbody tr:nth-child(even){background:rgba(255,255,255,.02)}
 .wide-panel td{font-variant-numeric:tabular-nums}
 .mini-bar i{background:linear-gradient(90deg,#4ECDC4,#E5A93C)}
+
+/* Command Centre hero and lower deck */
+.spatial-deck{height:auto;overflow:visible}
+.deck-hero{position:relative;min-height:100dvh}
+.deck-scene{opacity:var(--scene-opacity,1);pointer-events:var(--scene-events,auto)}
+.deck-tethers,.telemetry-chip,.deck-dock{position:absolute}
+.archive-lower-deck{
+  position:relative;z-index:2;scroll-margin-top:42px;
+  background:linear-gradient(to bottom,transparent 0%,#06080B 80px,#06080B 100%);
+  border-top:1px solid rgba(255,255,255,.06);
+  padding:4rem clamp(1.5rem,4vw,4rem) 6rem;
+  display:grid;gap:20px;
+}
+.archive-lower-deck .orbit-legend{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px;margin:0;
+}
+.archive-lower-deck .habit-chip{min-width:0;min-height:48px;flex-wrap:wrap}
+.archive-lower-deck .chip-actions{opacity:.55}
+.archive-lower-deck .habit-chip:hover .chip-actions,
+.archive-lower-deck .habit-chip:focus-within .chip-actions{opacity:1}
+.archive-lower-deck .next-actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+.archive-lower-deck .next-actions button{min-width:0;overflow-wrap:anywhere}
+.archive-lower-deck .table-wrap{overflow-x:auto}
+.archive-lower-deck table{width:100%;font-variant-numeric:tabular-nums}
+.archive-lower-deck tbody tr:hover{background:rgba(78,205,196,.07)}
+.rank-completion{display:inline-flex;align-items:center;gap:10px;white-space:nowrap}
+.rank-progress{display:inline-block;width:clamp(45px,8vw,120px);height:5px;background:#24303a;overflow:hidden;border-radius:4px}
+.rank-progress i{display:block;height:100%;background:linear-gradient(90deg,#4ECDC4,#E5A93C);transition:width .3s ease}
+#habit-day-editor{scroll-margin-top:60px}
+@media(min-width:768px){
+  .deck-hero .deck-dock{position:absolute}
+}
+@media(max-width:1023px){
+  .archive-lower-deck .next-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:767px){
+  .spatial-deck{padding:0}
+  .deck-hero{min-height:0;padding:42px 10px 12px}
+  .deck-scene{opacity:1;pointer-events:auto}
+  .deck-tethers,.telemetry-chip,.deck-dock{position:static}
+  .archive-lower-deck{padding:3rem 1rem 4rem;gap:16px}
+  .archive-lower-deck .habit-chip b{white-space:normal;overflow-wrap:anywhere}
+}
+@media(hover:none){
+  .archive-lower-deck .chip-actions{opacity:1}
+}
+@media(prefers-reduced-motion:reduce){
+  .rank-progress i{transition:none}
+}
