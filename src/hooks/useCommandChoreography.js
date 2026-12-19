@@ -1,21 +1,20 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 gsap.registerPlugin(ScrollTrigger)
 
 export function useCommandChoreography(root) {
-  const progress = useRef(0)
   useLayoutEffect(() => {
     const element = root.current
     if (!element) return
+    const scene = element.querySelector('.deck-scene')
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     let context
     const clear = () => {
       context?.revert()
-      progress.current = 0
-      for (const property of ['--scene-opacity', '--scene-scale', '--wordmark-scale', '--wordmark-opacity', '--scene-events']) {
-        element.style.removeProperty(property)
+      for (const property of ['--wordmark-scale', '--wordmark-opacity']) {
+        scene?.style.removeProperty(property)
       }
     }
     const setup = () => {
@@ -27,12 +26,8 @@ export function useCommandChoreography(root) {
         const state = { value: 0 }
         const sync = () => {
           const p = state.value
-          progress.current = p
-          element.style.setProperty('--scene-opacity', String(1 - 0.92 * p))
-          element.style.setProperty('--scene-scale', String(1 + 0.025 * p))
-          element.style.setProperty('--wordmark-scale', String(1 + 0.08 * p))
-          element.style.setProperty('--wordmark-opacity', String(1 - 0.85 * p))
-          element.style.setProperty('--scene-events', p > 0.8 ? 'none' : 'auto')
+          scene?.style.setProperty('--wordmark-scale', String(1 + 0.08 * p))
+          scene?.style.setProperty('--wordmark-opacity', String(1 - 0.85 * p))
         }
         const transition = gsap.timeline({
           scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.8, invalidateOnRefresh: true },
@@ -79,5 +74,4 @@ export function useCommandChoreography(root) {
       clear()
     }
   }, [root])
-  return progress
 }

@@ -34,14 +34,14 @@ function Spark({values}) {
   const max=Math.max(1,...values)
   return <svg className="chip-spark" viewBox="0 0 100 20" aria-hidden="true"><polyline points={values.map((v,i)=>(i*100/Math.max(1,values.length-1))+','+(19-v/max*17)).join(' ')} fill="none" stroke="var(--cyan)" strokeWidth="1.4"/></svg>
 }
-function Chip({id,detail,open,children,side}) {
-  return <div className={'telemetry-chip chip-'+id+' '+side}>
+function Chip({id,detail,open,children,side,active=false}) {
+  return <div className={'telemetry-chip chip-'+id+' '+side+(active?' is-live':'')}>
     <button className="chip-main" onClick={()=>open(id)} aria-haspopup="dialog"><small>{labels[id]}</small><strong>{detail}</strong>{children}</button>
   </div>
 }
-const HeroStage=React.memo(function HeroStage({rings,dayCount,month,focusRunning,quotes,completion,onWedge,route,go,scrollProgress}){
+const HeroStage=React.memo(function HeroStage({rings,dayCount,month,focusRunning,quotes,completion,onWedge,route,go}){
   return <div className="deck-scene"><React.Suspense fallback={<div className="spiderman-stage stage-loading">Loading 3D stage…</div>}>
-    <SpidermanCenterpiece3D rings={rings} dayCount={dayCount} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={onWedge} scrollProgress={scrollProgress}
+    <SpidermanCenterpiece3D rings={rings} dayCount={dayCount} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={onWedge}
       fallback={<Orbit route={route} onNavigate={go} rings={rings} dayCount={dayCount} onWedge={onWedge}/>}/>
   </React.Suspense></div>
 })
@@ -52,7 +52,7 @@ export function Command({data,update,route,go}) {
   const [completion,setCompletion]=useState(0)
   const [inspector,setInspector]=useState(null)
   const deck=React.useRef(null)
-  const scrollProgress=useCommandChoreography(deck)
+  useCommandChoreography(deck)
   const dialog=React.useRef(null)
   useEffect(()=>{
     const d=dialog.current
@@ -89,17 +89,17 @@ export function Command({data,update,route,go}) {
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
   return <div className="spatial-deck" ref={deck}>
     <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
-    <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={openHabit} route={route} go={go} scrollProgress={scrollProgress}/>
+    <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={openHabit} route={route} go={go}/>
     <svg className="deck-tethers" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
       <path d="M155 125 H235 L400 200 M155 285 H245 L390 290 M155 440 H250 L405 385 M845 145 H765 L600 215 M845 420 H760 L610 380"/>
       {[[400,200],[390,290],[405,385],[600,215],[610,380]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r="2.5"/>)}
     </svg>
     <div className="deck-chips">
-      <Chip id="focus" detail={totalFocus+' MIN'} open={setInspector} side="left"><Spark values={focus.map(f=>f.minutes)}/><small>7 DAY TOTAL</small></Chip>
-      <div className="telemetry-chip chip-timer left"><button className="chip-main" onClick={()=>setInspector('timer')} aria-haspopup="dialog"><small>{labels.timer}</small><strong>{timeLabel(clock.left)}</strong></button><button className="chip-timer-toggle" onClick={clock.toggle}>{clock.running?'Pause':'Start'}</button></div>
-      <Chip id="wellness" detail={wellnessCount+'/4 logged'} open={setInspector} side="left"><span className="well-dots">{['Sleep','Nutrition','Energy','Activity'].map(k=><i key={k} className={data.wellness?.[today]?.[k]!=null?'lit':''}/>)}</span></Chip>
-      <Chip id="reading" detail={pct+'%'} open={setInspector} side="right"><span className="chip-sub">{book?.title||'No active book'}</span></Chip>
-      <Chip id="schedule" detail={dayNames[todayIndex].toUpperCase()} open={setInspector} side="right"><span className="chip-sub">{data.schedule?.[todayIndex]?.length||0} BLOCKS</span></Chip>
+      <Chip id="focus" detail={totalFocus+' MIN'} open={setInspector} side="left" active={totalFocus>0}><Spark values={focus.map(f=>f.minutes)}/><small>7 DAY TOTAL</small></Chip>
+      <div className={'telemetry-chip chip-timer left'+(clock.running?' is-live':'')}><button className="chip-main" onClick={()=>setInspector('timer')} aria-haspopup="dialog"><small>{labels.timer}</small><strong>{timeLabel(clock.left)}</strong></button><button className="chip-timer-toggle" onClick={clock.toggle}>{clock.running?'Pause':'Start'}</button></div>
+      <Chip id="wellness" detail={wellnessCount+'/4 logged'} open={setInspector} side="left" active={wellnessCount>0}><span className="well-dots">{['Sleep','Nutrition','Energy','Activity'].map(k=><i key={k} className={data.wellness?.[today]?.[k]!=null?'lit':''}/>)}</span></Chip>
+      <Chip id="reading" detail={pct+'%'} open={setInspector} side="right" active={!!book}><span className="chip-sub">{book?.title||'No active book'}</span></Chip>
+      <Chip id="schedule" detail={dayNames[todayIndex].toUpperCase()} open={setInspector} side="right" active={!!data.schedule?.[todayIndex]?.length}><span className="chip-sub">{data.schedule?.[todayIndex]?.length||0} BLOCKS</span></Chip>
     </div>
     <div className="deck-dock" aria-label="Habit controls">
       <button aria-label="Previous month" onClick={()=>shiftMonth(-1)}>←</button><span>{monthLabel}</span><button aria-label="Next month" onClick={()=>shiftMonth(1)}>→</button>

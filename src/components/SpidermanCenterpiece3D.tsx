@@ -18,7 +18,6 @@ type Props = {
   focusRunning: boolean
   quotes?: string[]
   completion?: number
-  scrollProgress: React.RefObject<number>
   onWedge: (id: string, day: number) => void
   fallback: React.ReactNode
 }
@@ -65,15 +64,17 @@ function relaxPose(obj: THREE.Object3D) {
   return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
 }
 
-function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
+function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurrent }: {
   reduced: boolean
   focusRunning: boolean
   pointer: React.RefObject<{ x: number; y: number }>
   reaction: React.RefObject<number>
   onSelect: () => void
+  scrollCurrent: React.RefObject<number>
 }) {
   const gltf = useGLTF(MODEL_URL)
   const group = useRef<THREE.Group>(null)
+  const anchor = useRef<THREE.Group>(null)
   const smoothPointer = useRef({ x: 0, y: 0 })
   const { actions, names } = useAnimations(gltf.animations, group)
   const normalized = useMemo(() => {
@@ -117,7 +118,9 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
     smooth.y += (pointer.current.y - smooth.y) * 0.06
     const hasTracking = normalized.tracking.length > 0
     const target = reduced ? 0 : smooth.x * (hasTracking ? 0.08 : 0.28)
-    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target, 4, delta)
+    const scroll = scrollCurrent.current
+    if (anchor.current) anchor.current.position.y = -1.33 - 0.7 * scroll
+    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target + 0.5 * scroll, 4, delta)
     group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, focusRunning ? 0.045 : 0, 4, delta)
     const { spine, head } = normalized.rig
     if (spine && normalized.restSpine) {
@@ -139,7 +142,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
       group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.28, 4, delta)
     }
   })
-  return <group position={[0, -1.55, 0]} onClick={e => { e.stopPropagation(); onSelect() }}><group ref={group}>
+  return <group ref={anchor} position={[0, -1.33, 0]} onClick={e => { e.stopPropagation(); onSelect() }}><group ref={group}>
     <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
   </group></group>
 }
@@ -160,18 +163,17 @@ function Lights({ focusRunning, reduced }: { focusRunning: boolean; reduced: boo
   })
   return <>
     <ambientLight ref={ambient} color="#5B7387" intensity={0.45} />
-    <directionalLight color="#FFF0D4" intensity={1.8} position={[2.2, 4.2, 3.5]} />
-    <directionalLight ref={rim} color="#4ECDC4" intensity={4.2} position={[-3.2, 3, -2.6]} />
-    <directionalLight color="#E5A93C" intensity={3.2} position={[3.4, 2, -2.2]} />
+    <directionalLight color="#FFF2DA" intensity={2} position={[2.2, 4.2, 3.5]} />
+    <directionalLight ref={rim} color="#4ECDC4" intensity={5} position={[-3.2, 3, -2.6]} />
+    <directionalLight color="#E5A93C" intensity={3.8} position={[3.4, 2, -2.2]} />
     <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
   </>
 }
 
-function CameraFit({ scrollProgress, focusRunning, reduced }: { scrollProgress: React.RefObject<number>; focusRunning: boolean; reduced: boolean }) {
+function CameraFit({ scrollCurrent, focusRunning, reduced }: { scrollCurrent: React.RefObject<number>; focusRunning: boolean; reduced: boolean }) {
   const { camera, size, invalidate } = useThree()
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null)
   const previousProgress = useRef(0)
-  const direction = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
     let distance = 4.9
@@ -185,7 +187,7 @@ function CameraFit({ scrollProgress, focusRunning, reduced }: { scrollProgress: 
       for (let i = 0; i < 64; i++) {
         const a = i / 64 * Math.PI * 2
         const y = 2.3 * Math.sin(a)
-        sample.set(2.3 * Math.cos(a), -1.65 + y * Math.cos(tilt), y * Math.sin(tilt)).project(camera)
+        sample.set(2.3 * Math.cos(a), -1.33 + y * Math.cos(tilt), y * Math.sin(tilt)).project(camera)
         if (Math.abs(sample.x) > 0.93 || Math.abs(sample.y) > 0.93) { fits = false; break }
       }
       sample.set(0, 2.9, 0).project(camera)
@@ -207,13 +209,11 @@ function CameraFit({ scrollProgress, focusRunning, reduced }: { scrollProgress: 
     }
     const orbit = controls.current
     if (!orbit) return
-    const change = scrollProgress.current - previousProgress.current
+    const change = scrollCurrent.current - previousProgress.current
     if (Math.abs(change) < 0.00001) return
-    previousProgress.current = scrollProgress.current
-    direction.copy(camera.position).sub(orbit.target).normalize()
-    camera.position.addScaledVector(direction, change * 0.65)
-    camera.position.y += change * 0.2
-    orbit.target.y += change * 0.2
+    previousProgress.current = scrollCurrent.current
+    camera.position.y -= change
+    camera.position.z += change * 1.9
     orbit.update()
   })
   return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.65, 0]}
@@ -272,16 +272,24 @@ function Atmosphere({ reduced, pointer, particlesEnabled }: { reduced: boolean; 
   </>
 }
 
-function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction }: Pick<Props, 'rings' | 'dayCount' | 'onWedge'> & {
+function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scrollCurrent }: Pick<Props, 'rings' | 'dayCount' | 'onWedge'> & {
   onHover: (value: string) => void
   reduced: boolean
   reaction: React.RefObject<number>
+  scrollCurrent: React.RefObject<number>
 }) {
+  const dais = useRef<THREE.Group>(null)
+  const spin = useRef(0)
   const shadow = useRadialTexture()
   const core = useRef<THREE.MeshBasicMaterial>(null)
   const pulse = useRef<THREE.Mesh>(null)
   const pulseMaterial = useRef<THREE.MeshBasicMaterial>(null)
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
+    if (dais.current) {
+      if (!reduced) spin.current = (spin.current + Math.min(delta, 0.1) * 0.12) % (Math.PI * 2)
+      dais.current.rotation.z = spin.current + 0.8 * scrollCurrent.current
+      dais.current.position.y = -1.33 - 0.7 * scrollCurrent.current
+    }
     if (core.current && !reduced)
       core.current.opacity = 0.45 + Math.sin(clock.elapsedTime * 1.4) * 0.08
     const elapsed = (performance.now() - reaction.current) / 850
@@ -294,7 +302,7 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction }: Pick
     }
   })
   const width = Math.min(0.13, 1.35 / Math.max(1, rings.length) * 0.72)
-  return <group position={[0, -1.55, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
+  return <group ref={dais} position={[0, -1.33, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
     <mesh><circleGeometry args={[0.66, 64]} /><meshBasicMaterial color="#101b22" side={THREE.DoubleSide} /></mesh>
     <mesh position={[0, 0, 0.035]} scale={[1.1, 0.72, 1]}>
       <planeGeometry args={[1, 1]} /><meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} />
@@ -333,25 +341,93 @@ function SpeechHUD({ line, reduced }: { line: string; reduced: boolean }) {
   }, [line, reduced])
   const text = line.slice(0, length)
   return <aside className="speech-hud" aria-label={'Motivation: ' + line}>
-    <small>HOLO / SIGNAL</small><div aria-hidden="true">{text}<span className="terminal-cursor">▌</span></div>
+    <small>HOLD / SIGNAL</small><div aria-hidden="true">{text}<span className="terminal-cursor">▌</span></div>
   </aside>
 }
 
-function QualityMonitor({ onLow }: { onLow: () => void }) {
-  const setDpr = useThree(s => s.setDpr)
-  return <PerformanceMonitor onDecline={() => { setDpr(1); onLow() }} />
+function ScrollMotion({ current, wrapper, hud, reduced }: {
+  current: React.RefObject<number>
+  wrapper: React.RefObject<HTMLDivElement | null>
+  hud: React.RefObject<HTMLDivElement | null>
+  reduced: boolean
+}) {
+  const target = useRef(0)
+  const applied = useRef(-1)
+  const interactive = useRef(true)
+  const invalidate = useThree(s => s.invalidate)
+  useEffect(() => {
+    if (reduced) {
+      target.current = current.current = 0
+      if (wrapper.current) {
+        wrapper.current.style.opacity = '1'
+        wrapper.current.style.pointerEvents = 'auto'
+      }
+      applied.current = -1
+      if (hud.current) hud.current.style.opacity = '1'
+      invalidate()
+      return
+    }
+    const update = () => {
+      const next = Math.max(0, Math.min(window.scrollY / Math.max(window.innerHeight, 1), 1))
+      if (next !== target.current || applied.current < 0) {
+        target.current = next
+        invalidate()
+      }
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [current, wrapper, hud, reduced, invalidate])
+  useFrame((_, delta) => {
+    if (reduced) return
+    const difference = target.current - current.current
+    current.current = Math.abs(difference) < 0.0001 ? target.current
+      : current.current + difference * (1 - Math.pow(0.92, Math.min(delta, 0.1) * 60))
+    if (applied.current !== current.current) {
+      applied.current = current.current
+      const opacity = 1 - 0.9 * current.current
+      if (wrapper.current) {
+        wrapper.current.style.opacity = String(opacity)
+        const enabled = current.current <= 0.98
+        if (interactive.current !== enabled) {
+          interactive.current = enabled
+          wrapper.current.style.pointerEvents = enabled ? 'auto' : 'none'
+        }
+      }
+      if (hud.current) hud.current.style.opacity = String(opacity)
+    }
+    if (Math.abs(target.current - current.current) > 0.0001) invalidate()
+  }, -2)
+  return null
 }
 
-export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, quotes = [], completion = 0, onWedge, fallback, scrollProgress }: Props) {
+function QualityMonitor({ onDecline }: { onDecline: () => void }) {
+  return <PerformanceMonitor iterations={3} ms={250} threshold={0.6}
+    bounds={() => [50, 60]} onDecline={onDecline} />
+}
+
+export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, quotes = [], completion = 0, onWedge, fallback }: Props) {
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [paused, setPaused] = useState(false)
-  const [lowQuality, setLowQuality] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches)
+  const [quality, setQuality] = useState(() => typeof window === 'undefined' ? 1
+    : window.matchMedia('(max-width: 767px)').matches ? 1 : Math.min(1.25, window.devicePixelRatio || 1))
+  const [minimal, setMinimal] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
+  const wrapper = useRef<HTMLDivElement>(null)
+  const hud = useRef<HTMLDivElement>(null)
+  const scrollCurrent = useRef(0)
   const caption = useRef<HTMLDivElement>(null)
   const onHover = React.useCallback((label: string) => {
     if (caption.current) caption.current.textContent = label || month + ' · Drag to orbit · Select a day ring'
   }, [month])
-  const lowerQuality = React.useCallback(() => setLowQuality(true), [])
+  const lowerQuality = React.useCallback(() => {
+    if (quality > 1) setQuality(1)
+    else { setQuality(0.8); setMinimal(true) }
+  }, [quality])
   const pointer = useRef({ x: 0, y: 0 })
   const reaction = useRef(-Infinity)
   const previousCompletion = useRef(completion)
@@ -410,19 +486,22 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
     return () => media.removeEventListener('change', change)
   }, [])
   return <div className="spiderman-stage" ref={stage}>
+    <div className="stage-canvas-wrap" ref={wrapper}>
     <StageBoundary fallback={fallback}>
-      <Canvas camera={{ position: [0, 1.35, 4.9], fov: 38 }} dpr={lowQuality ? 1 : [1, 1.5]}
-        frameloop={reduced || paused ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false }}
+      <Canvas camera={{ position: [0, 1.35, 4.9], fov: 38 }} dpr={quality}
+        frameloop={reduced || paused ? 'demand' : 'always'} gl={{ antialias: false, alpha: true, powerPreference: 'high-performance', stencil: false }}
         fallback={fallback}>
-        {!reduced && !paused && !lowQuality && <QualityMonitor onLow={lowerQuality} />}
-        <CameraFit scrollProgress={scrollProgress} focusRunning={focusRunning} reduced={reduced} />
+        {!reduced && !paused && !minimal && <QualityMonitor onDecline={lowerQuality} />}
+        <ScrollMotion current={scrollCurrent} wrapper={wrapper} hud={hud} reduced={reduced} />
+        <CameraFit scrollCurrent={scrollCurrent} focusRunning={focusRunning} reduced={reduced} />
         <Lights focusRunning={focusRunning} reduced={reduced} />
-        <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={!lowQuality} />
-        <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} />
-        <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={nextLine} /></Suspense>
+        <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={!minimal} />
+        <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} scrollCurrent={scrollCurrent} />
+        <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={nextLine} scrollCurrent={scrollCurrent} /></Suspense>
       </Canvas>
     </StageBoundary>
-    <div className="speech-display"><SpeechHUD line={line} reduced={reduced} />
+    </div>
+    <div className="speech-display" ref={hud}><SpeechHUD line={line} reduced={reduced} />
       <button className="speech-next" onClick={nextLine} aria-label="Next motivation line">Next signal →</button></div>
     <div className="stage-caption" ref={caption} aria-live="polite">{month + ' · Drag to orbit · Select a day ring'}</div>
   </div>

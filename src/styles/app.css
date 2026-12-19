@@ -350,12 +350,35 @@ main:has(.command-grid){max-width:none}
   .rank-progress i{transition:none}
 }
 
-.deck-scene{opacity:var(--scene-opacity,1);transform:scale(var(--scene-scale,1));transform-origin:center;will-change:transform,opacity}
+.deck-scene{opacity:1;transform:none}
+.stage-canvas-wrap{will-change:opacity}
+@media(min-width:768px){
+  .deck-scene .spiderman-stage>.stage-canvas-wrap:first-child{
+    width:min(68vw,1050px)!important;left:50%;right:auto;transform:translateX(-50%);
+  }
+}
 .telemetry-chip{backdrop-filter:blur(9px)}
+.telemetry-chip:before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(78,205,196,.45),transparent);
+}
+.telemetry-chip:after{
+  content:'';position:absolute;top:7px;right:8px;width:4px;height:4px;border-radius:50%;
+  background:#52616b;pointer-events:none;
+}
+.telemetry-chip.is-live:after{background:#4ECDC4;box-shadow:0 0 5px rgba(78,205,196,.45)}
+.chip-timer.is-live:after{background:#E5A93C;box-shadow:0 0 5px rgba(229,169,60,.45)}
+.deck-scene .speech-display{left:56%;top:25%}
+.deck-scene .speech-hud:after{
+  width:4px;height:4px;right:calc(100% + 24px);top:calc(65% + 9px);bottom:auto;
+  border:0;border-radius:50%;background:#4ECDC4;box-shadow:0 0 7px #4ECDC4;
+}
 .deck-scene .spiderman-stage{background:radial-gradient(ellipse at 50% 43%,#0C1118 0%,#080b10 42%,#020305 85%)}
 .deck-scene .spiderman-stage:before{
   transform:translate(-50%,-50%) scale(var(--wordmark-scale,1));
   opacity:var(--wordmark-opacity,1);
+  color:rgba(230,237,243,.065);
+  mask-image:linear-gradient(to bottom,black 35%,transparent 100%);
 }
 .deck-beam{
   position:absolute;top:0;left:0;right:0;height:1px;
@@ -369,6 +392,9 @@ main:has(.command-grid){max-width:none}
 @media(min-width:768px){
   .telemetry-chip{animation:none}
   .telemetry-chip:hover,.telemetry-chip:focus-within{transform:none;box-shadow:0 0 14px rgba(78,205,196,.16)}
+}
+@media(max-width:767px){
+  .deck-scene .speech-display{left:auto;right:3%;top:3%}
 }
 @media(prefers-reduced-motion:reduce){
   .deck-scene{opacity:1!important;transform:none!important;will-change:auto}
