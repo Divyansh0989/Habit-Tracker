@@ -2,9 +2,11 @@ import React, {useState,useEffect} from 'react'
 import {Panel,Orbit,Wave,Gauge,Nodes,Heatmap,Count} from '../components/Instrument'
 import {dateKey,daysInMonth} from '../data/seed'
 import {NextActions} from '../components/NextActions'
-export function FocusTimer({minutes,onRecord}) {
+const SpidermanCenterpiece3D=React.lazy(()=>import('../components/SpidermanCenterpiece3D').then(m=>({default:m.SpidermanCenterpiece3D})))
+export function FocusTimer({minutes,onRecord,onRunningChange}) {
   const [duration,setDuration]=useState(minutes),[left,setLeft]=useState(minutes*60),[running,setRunning]=useState(false)
   const deadline=React.useRef(0)
+  useEffect(()=>{onRunningChange?.(running);return()=>onRunningChange?.(false)},[running,onRunningChange])
   useEffect(()=>{
     if(!running)return
     const id=setInterval(()=>setLeft(Math.max(0,Math.ceil((deadline.current-Date.now())/1000))),200)
@@ -17,6 +19,7 @@ export function FocusTimer({minutes,onRecord}) {
   </div>
 }
 export function Command({data,update,route,go}) {
+  const [focusRunning,setFocusRunning]=useState(false)
   const [habitForm,setHabitForm]=useState(null),[wellDay,setWellDay]=useState(''),[scheduleText,setScheduleText]=useState(''),[scheduleEdit,setScheduleEdit]=useState(-1),[manual,setManual]=useState(false),[manualMinutes,setManualMinutes]=useState(25)
   const recordFocus=n=>update(d=>{d.focus.push({date:dateKey(),minutes:n});const h=d.habits.find(h=>h.id==='focus');if(h)d.edits[dateKey()+'_focus']={status:'Completed',note:n+' focus minutes'}})
   const [month,setMonth]=useState(dateKey().slice(0,7)),[edit,setEdit]=useState(null),[weekday,setWeekday]=useState((new Date().getDay()+6)%7)
@@ -38,11 +41,17 @@ export function Command({data,update,route,go}) {
       <div className="side-stack">
         <Panel title="Focus & Study Telemetry" code="CH.01"><Wave values={focus.map(f=>f.minutes/8)}/><div className="readout"><span>7 DAY FOCUS</span><b>{data.focus.filter(f=>f.date>=dateKey(new Date(Date.now()-6*86400000))).reduce((n,f)=>n+f.minutes,0)} MIN</b></div>
           <button onClick={()=>setManual(!manual)}>+ Log Manual Session</button>{manual&&<form onSubmit={e=>{e.preventDefault();recordFocus(+manualMinutes);setManual(false)}}><label>Minutes<input type="number" min="1" required value={manualMinutes} onChange={e=>setManualMinutes(e.target.value)}/></label><button>Save Session</button></form>}</Panel>
-        <Panel title="Focus Timer" code="T−01"><div id="focus-timer"><FocusTimer minutes={data.settings.focusMinutes} onRecord={recordFocus}/></div></Panel>
+        <Panel title="Focus Timer" code="T−01"><div id="focus-timer"><FocusTimer minutes={data.settings.focusMinutes} onRecord={recordFocus} onRunningChange={setFocusRunning}/></div></Panel>
         <Panel title="Wellness Spectrogram" code="MAP.02"><Heatmap records={data.wellness} month={month} onSelect={setWellDay}/>{wellDay&&<div><small>{wellDay}</small>{['Sleep','Nutrition','Energy','Activity'].map(k=><label key={k}>{k}<select value={data.wellness?.[wellDay]?.[k]??0} onChange={e=>update(d=>{d.wellness??={};d.wellness[wellDay]??={};d.wellness[wellDay][k]=+e.target.value})}>{[0,1,2,3].map(n=><option key={n}>{n}</option>)}</select></label>)}<button onClick={()=>setWellDay('')}>Done</button></div>}</Panel>
       </div>
       <section className="orbital-panel"><div className="orbit-heading"><span>ORBITAL HABIT MATRIX</span><label><input aria-label="Selected month" type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setEdit(null)}}}/></label></div>
-        <Orbit route={route} onNavigate={go} rings={rings} dayCount={daysInMonth(month)} onWedge={(id,day)=>setEdit({id,day})}/>
+        <React.Suspense fallback={<div className="spiderman-stage stage-loading">Loading 3D stage…</div>}><SpidermanCenterpiece3D rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning}
+          onWedge={(id,day)=>setEdit({id,day})}
+          fallback={<Orbit route={route} onNavigate={go} rings={rings} dayCount={daysInMonth(month)} onWedge={(id,day)=>setEdit({id,day})}/>}/></React.Suspense>
+        <div className="matrix-access"><label>Habit & day
+          <select aria-label="Select habit and day" value={edit?edit.id+'|'+edit.day:''} onChange={e=>{if(e.target.value){const [id,day]=e.target.value.split('|');setEdit({id,day:Number(day)})}else setEdit(null)}}>
+            <option value="">Select a day…</option>{rings.flatMap(h=>Array.from({length:daysInMonth(month)},(_,i)=><option key={h.id+'|'+(i+1)} value={h.id+'|'+(i+1)}>{h.name} · {i+1}</option>))}
+          </select></label></div>
         <div className="orbit-legend">{rings.map((h,i)=><span key={h.id}><i className={i%2?'cyan-dot':'amber-dot'}/>{h.name}<button onClick={()=>setHabitForm({...h})}>Edit</button><button onClick={()=>setHabitForm({deleteId:h.id,name:h.name})}>Delete</button></span>)}</div>
         <button onClick={()=>setHabitForm({name:'',target:30,unit:'min'})}>+ New Habit</button>
         {habitForm&&(habitForm.deleteId?<div className="inline-editor">Delete {habitForm.name}? <button onClick={()=>{update(d=>{d.habits=d.habits.filter(h=>h.id!==habitForm.deleteId)});setHabitForm(null)}}>Confirm Delete</button><button onClick={()=>setHabitForm(null)}>Cancel</button></div>:<form onSubmit={e=>{e.preventDefault();update(d=>{if(habitForm.id)Object.assign(d.habits.find(h=>h.id===habitForm.id),habitForm);else d.habits.push({...habitForm,id:String(Date.now())})});setHabitForm(null)}}><label>Habit Name<input required value={habitForm.name} onChange={e=>setHabitForm({...habitForm,name:e.target.value})}/></label><label>Daily Target<input type="number" min="1" value={habitForm.target} onChange={e=>setHabitForm({...habitForm,target:+e.target.value})}/></label><button>Save Habit</button><button type="button" onClick={()=>setHabitForm(null)}>Cancel</button></form>)}

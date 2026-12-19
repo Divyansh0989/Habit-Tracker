@@ -114,3 +114,9 @@ kbd{font:inherit;color:var(--muted);margin-left:5px}
 .next-actions strong{font-weight:500;color:var(--text)}.next-actions span{font-size:10px;color:var(--muted)}.next-actions b{color:var(--amber)}
 @media(max-width:767px){.navigation-strip{padding-right:8px;gap:3px}.index-trigger kbd{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+.spiderman-stage{height:clamp(380px,42vw,640px);position:relative;isolation:isolate;background:radial-gradient(ellipse at 50% 80%,rgba(78,205,196,.08),transparent 46%);overflow:hidden}
+.spiderman-stage>div:first-child{width:100%!important;height:100%!important}
+.spiderman-stage canvas{display:block;touch-action:pan-y}
+.stage-caption{position:absolute;bottom:5px;left:8px;right:8px;text-align:center;font-size:10px;color:var(--muted);pointer-events:none}
+.matrix-access{max-width:300px;margin:auto}
+@media(max-width:767px){.spiderman-stage{height:clamp(330px,105vw,480px)}}
