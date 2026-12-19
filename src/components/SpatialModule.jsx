@@ -22,7 +22,7 @@ export function SpatialModule({ wordmark, subtitle, stage, chips, children }) {
         {[[370,225],[375,355],[630,225],[625,355]].map(([x,y])=><circle key={x+':'+y} cx={x} cy={y} r="2.5"/>)}
       </svg>
       <div className="module-chips">{chips.map((chip,i)=><div className={'module-chip module-chip-'+i} key={chip.label}>
-        <button onClick={chip.action||scrollToModuleDeck}><small>{chip.label}</small><strong>{chip.value}</strong>{chip.detail&&<span>{chip.detail}</span>}</button>
+        <button onClick={chip.action||scrollToModuleDeck}><small>{chip.label}</small><strong className={/^(?:[0-9—]|LOG_)/.test(chip.value)?'module-value-mono':''}>{chip.value}</strong>{chip.detail&&<span>{chip.detail}</span>}</button>
       </div>)}</div>
       <button className="module-deck-link" onClick={scrollToModuleDeck}>↓ {subtitle}</button>
     </section>
