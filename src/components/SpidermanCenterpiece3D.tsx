@@ -7,13 +7,15 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
 const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
-const HERO_HEIGHT = 3.5
+const HERO_HEIGHT = 4.2
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
   dayCount: number
   month: string
   focusRunning: boolean
+  quotes?: string[]
+  completion?: number
   onWedge: (id: string, day: number) => void
   fallback: React.ReactNode
 }
@@ -59,9 +61,16 @@ function relaxPose(obj: THREE.Object3D) {
   return { posed, spine, head }
 }
 
-function Model({ reduced, focusRunning }: { reduced: boolean; focusRunning: boolean }) {
+function Model({ reduced, focusRunning, pointer, reaction, onSelect }: {
+  reduced: boolean
+  focusRunning: boolean
+  pointer: React.RefObject<{ x: number; y: number }>
+  reaction: React.RefObject<number>
+  onSelect: () => void
+}) {
   const gltf = useGLTF(MODEL_URL)
   const group = useRef<THREE.Group>(null)
+  const smoothPointer = useRef({ x: 0, y: 0 })
   const { actions, names } = useAnimations(gltf.animations, group)
   const normalized = useMemo(() => {
     const obj = clone(gltf.scene)
@@ -90,10 +99,14 @@ function Model({ reduced, focusRunning }: { reduced: boolean; focusRunning: bool
     action?.reset().play()
     return () => { action?.stop() }
   }, [actions, names, reduced])
-  useFrame(({ clock, pointer }, delta) => {
+  useFrame(({ clock }, delta) => {
     if (!group.current) return
-    const target = reduced ? 0 : pointer.x * 0.08
+    const smooth = smoothPointer.current
+    smooth.x += (pointer.current.x - smooth.x) * 0.06
+    smooth.y += (pointer.current.y - smooth.y) * 0.06
+    const target = reduced ? 0 : smooth.x * 0.08
     group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, (normalized.rig.posed ? -0.18 : MODEL_Y_ROTATION) + target, 4, delta)
+    group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, focusRunning ? 0.045 : 0, 4, delta)
     const { spine, head } = normalized.rig
     if (spine && normalized.restSpine) {
       normalized.breathEuler.set(0, 0, reduced ? 0 : Math.sin(clock.elapsedTime * 1.5) * 0.009)
@@ -101,12 +114,14 @@ function Model({ reduced, focusRunning }: { reduced: boolean; focusRunning: bool
       spine.quaternion.copy(normalized.restSpine).multiply(normalized.breath)
     }
     if (head && normalized.restHead) {
-      normalized.turnEuler.set(0, reduced ? 0.025 : pointer.x * 0.06, 0.025)
+      const elapsed = performance.now() - reaction.current
+      const nod = !reduced && elapsed < 650 ? Math.sin(elapsed / 650 * Math.PI) * 0.12 : 0
+      normalized.turnEuler.set(nod + (reduced ? 0 : -smooth.y * 0.035), reduced ? 0.025 : smooth.x * 0.09, 0.025)
       normalized.turn.setFromEuler(normalized.turnEuler)
       head.quaternion.copy(normalized.restHead).multiply(normalized.turn)
     }
   })
-  return <group position={[0, -1.4, 0]}><group ref={group}>
+  return <group position={[0, -1.6, 0]} onClick={e => { e.stopPropagation(); onSelect() }}><group ref={group}>
     <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
   </group></group>
 }
@@ -114,13 +129,15 @@ function Model({ reduced, focusRunning }: { reduced: boolean; focusRunning: bool
 function Lights({ focusRunning }: { focusRunning: boolean }) {
   const rim = useRef<THREE.DirectionalLight>(null)
   const bounce = useRef<THREE.PointLight>(null)
+  const ambient = useRef<THREE.AmbientLight>(null)
   const colors = useMemo(() => ({ cyan: new THREE.Color('#4ECDC4'), amber: new THREE.Color('#E5A93C') }), [])
   useFrame((_, delta) => {
     if (rim.current) rim.current.color.lerp(focusRunning ? colors.amber : colors.cyan, 1 - Math.exp(-3 * delta))
     if (bounce.current) bounce.current.intensity = THREE.MathUtils.damp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, 3, delta)
+    if (ambient.current) ambient.current.intensity = THREE.MathUtils.damp(ambient.current.intensity, focusRunning ? 0.28 : 0.45, 3, delta)
   })
   return <>
-    <ambientLight color="#5B7387" intensity={0.45} />
+    <ambientLight ref={ambient} color="#5B7387" intensity={0.45} />
     <directionalLight color="#FFE4B8" intensity={1.8} position={[3, 5, 5]} />
     <directionalLight ref={rim} color="#4ECDC4" intensity={2.6} position={[-3, 2, -3]} />
     <directionalLight color="#4ECDC4" intensity={1.1} position={[3, 1, -3]} />
@@ -138,23 +155,23 @@ function CameraFit() {
     const tilt = -Math.PI * 0.42
     for (; distance < 20; distance += 0.1) {
       camera.position.set(0, 1.35, distance)
-      camera.lookAt(0, 0.35, 0)
+      camera.lookAt(0, 0.55, 0)
       camera.updateMatrixWorld()
       let fits = true
       for (let i = 0; i < 64; i++) {
         const a = i / 64 * Math.PI * 2
         const y = 2.3 * Math.sin(a)
-        sample.set(2.3 * Math.cos(a), -1.45 + y * Math.cos(tilt), y * Math.sin(tilt)).project(camera)
+        sample.set(2.3 * Math.cos(a), -1.65 + y * Math.cos(tilt), y * Math.sin(tilt)).project(camera)
         if (Math.abs(sample.x) > 0.93 || Math.abs(sample.y) > 0.93) { fits = false; break }
       }
-      sample.set(0, 2.1, 0).project(camera)
+      sample.set(0, 2.6, 0).project(camera)
       if (fits && sample.y < 0.9) break
     }
-    controls.current?.target.set(0, 0.35, 0)
+    controls.current?.target.set(0, 0.55, 0)
     controls.current?.update()
     invalidate()
   }, [camera, size.width, size.height, invalidate])
-  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.35, 0]}
+  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.55, 0]}
     maxPolarAngle={Math.PI * 0.56} minPolarAngle={Math.PI * 0.24}
     maxAzimuthAngle={0.6} minAzimuthAngle={-0.6} enableDamping dampingFactor={0.06} />
 }
@@ -232,25 +249,39 @@ function Atmosphere({ reduced }: { reduced: boolean }) {
   </>
 }
 
-function Pedestal({ rings, dayCount, onWedge, onHover, reduced }: Pick<Props, 'rings' | 'dayCount' | 'onWedge'> & {
+function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction }: Pick<Props, 'rings' | 'dayCount' | 'onWedge'> & {
   onHover: (value: string) => void
   reduced: boolean
+  reaction: React.RefObject<number>
 }) {
   const [hover, setHover] = useState('')
   const shadow = useRadialTexture()
   const core = useRef<THREE.MeshBasicMaterial>(null)
+  const pulse = useRef<THREE.Mesh>(null)
+  const pulseMaterial = useRef<THREE.MeshBasicMaterial>(null)
   useFrame(({ clock }) => {
     if (core.current && !reduced)
       core.current.opacity = 0.45 + Math.sin(clock.elapsedTime * 1.4) * 0.08
+    const elapsed = (performance.now() - reaction.current) / 850
+    if (pulse.current && pulseMaterial.current) {
+      pulse.current.visible = !reduced && elapsed >= 0 && elapsed < 1
+      if (pulse.current.visible) {
+        pulse.current.scale.setScalar(0.6 + elapsed * 1.7)
+        pulseMaterial.current.opacity = (1 - elapsed) * 0.75
+      }
+    }
   })
   const width = Math.min(0.13, 1.35 / Math.max(1, rings.length) * 0.72)
-  return <group position={[0, -1.45, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
+  return <group position={[0, -1.65, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
     <mesh><circleGeometry args={[0.66, 64]} /><meshBasicMaterial color="#101b22" side={THREE.DoubleSide} /></mesh>
     <mesh position={[0, 0, 0.035]} scale={[1.1, 0.72, 1]}>
       <planeGeometry args={[1, 1]} /><meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} />
     </mesh>
     <mesh position={[0, 0, 0.04]}><ringGeometry args={[0.53, 0.54, 96]} />
       <meshBasicMaterial ref={core} color="#E5A93C" transparent opacity={0.45} side={THREE.DoubleSide} />
+    </mesh>
+    <mesh ref={pulse} position={[0, 0, 0.06]} visible={false}>
+      <ringGeometry args={[0.97, 1, 96]} /><meshBasicMaterial ref={pulseMaterial} color="#4ECDC4" transparent depthWrite={false} side={THREE.DoubleSide} />
     </mesh>
     {[0.68, 2.15, 2.26].map(r => <mesh key={r}>
       <ringGeometry args={[r, r + 0.012, 128]} /><meshBasicMaterial color="#4ECDC4" transparent opacity={0.42} side={THREE.DoubleSide} />
@@ -272,9 +303,66 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced }: Pick<Props, 'r
   </group>
 }
 
-export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, onWedge, fallback }: Props) {
+const IDLE_LINES = ["Don't give up.", 'Stay locked in. One block at a time.', 'Every ring completed compounds.']
+
+function SpeechHUD({ line, reduced }: { line: string; reduced: boolean }) {
+  const [length, setLength] = useState(0)
+  useEffect(() => {
+    if (reduced) { setLength(line.length); return }
+    setLength(0)
+    let count = 0
+    const timer = window.setInterval(() => {
+      count++
+      setLength(count)
+      if (count >= line.length) window.clearInterval(timer)
+    }, 32)
+    return () => window.clearInterval(timer)
+  }, [line, reduced])
+  const text = line.slice(0, length)
+  return <aside className="speech-hud" aria-label={'Motivation: ' + line}>
+    <small>HOLO / SIGNAL</small><div aria-hidden="true">{text}<span className="terminal-cursor">▌</span></div>
+  </aside>
+}
+
+export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, quotes = [], completion = 0, onWedge, fallback }: Props) {
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [hover, setHover] = useState('')
+  const pointer = useRef({ x: 0, y: 0 })
+  const reaction = useRef(-Infinity)
+  const previousCompletion = useRef(completion)
+  const [index, setIndex] = useState(0)
+  const [confirmed, setConfirmed] = useState(false)
+  const [manual, setManual] = useState(false)
+  const lines = useMemo(() => [...IDLE_LINES, ...quotes.filter(Boolean)], [quotes])
+  useEffect(() => {
+    if (reduced) return
+    const move = (e: PointerEvent) => {
+      pointer.current.x = Math.max(-1, Math.min(1, e.clientX / window.innerWidth * 2 - 1))
+      pointer.current.y = Math.max(-1, Math.min(1, 1 - e.clientY / window.innerHeight * 2))
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    return () => { window.removeEventListener('pointermove', move); pointer.current.x = pointer.current.y = 0 }
+  }, [reduced])
+  useEffect(() => {
+    if (reduced || focusRunning || confirmed) return
+    const timer = window.setInterval(() => setIndex(i => (i + 1) % lines.length), 7500)
+    return () => window.clearInterval(timer)
+  }, [reduced, focusRunning, confirmed, lines.length])
+  useEffect(() => {
+    if (completion === previousCompletion.current) return
+    previousCompletion.current = completion
+    reaction.current = performance.now()
+    setConfirmed(true)
+    const timer = window.setTimeout(() => setConfirmed(false), 7000)
+    return () => window.clearTimeout(timer)
+  }, [completion])
+  useEffect(() => {
+    if (!manual) return
+    const timer = window.setTimeout(() => setManual(false), 7500)
+    return () => window.clearTimeout(timer)
+  }, [manual, index])
+  const nextLine = () => { setManual(true); setConfirmed(false); setIndex(i => (i + 1) % lines.length) }
+  const line = manual ? lines[index % lines.length] : focusRunning ? 'Deep work active. No distractions.' : confirmed ? 'Signal confirmed. Streak intact.' : lines[index % lines.length]
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     const change = () => setReduced(media.matches)
@@ -289,10 +377,12 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, o
         <CameraFit />
         <Lights focusRunning={focusRunning} />
         <Atmosphere reduced={reduced} />
-        <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={setHover} reduced={reduced} />
-        <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} /></Suspense>
+        <Pedestal rings={rings} dayCount={dayCount} onWedge={onWedge} onHover={setHover} reduced={reduced} reaction={reaction} />
+        <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={nextLine} /></Suspense>
       </Canvas>
     </StageBoundary>
+    <div className="speech-display"><SpeechHUD line={line} reduced={reduced} />
+      <button className="speech-next" onClick={nextLine} aria-label="Next motivation line">Next signal →</button></div>
     <div className="stage-caption" aria-live="polite">{hover || month + ' · Drag to orbit · Select a day ring'}</div>
   </div>
 }

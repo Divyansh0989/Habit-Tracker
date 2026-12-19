@@ -20,6 +20,26 @@ export function FocusTimer({minutes,onRecord,onRunningChange}) {
 }
 export function Command({data,update,route,go}) {
   const [focusRunning,setFocusRunning]=useState(false)
+  const [completion,setCompletion]=useState(0)
+  const grid=React.useRef(null)
+  useEffect(()=>{
+    const media=window.matchMedia('(prefers-reduced-motion: reduce)')
+    const desktop=window.matchMedia('(min-width: 1024px)')
+    let x=0,y=0,tx=0,ty=0,frame=0
+    const tick=()=>{
+      x+=(tx-x)*0.08;y+=(ty-y)*0.08
+      if(grid.current){grid.current.style.setProperty('--parallax-x',x.toFixed(2));grid.current.style.setProperty('--parallax-y',y.toFixed(2))}
+      if(Math.abs(tx-x)+Math.abs(ty-y)>0.02)frame=requestAnimationFrame(tick)
+      else frame=0
+    }
+    const move=e=>{
+      if(media.matches||!desktop.matches||e.pointerType!=='mouse')return
+      tx=e.clientX/window.innerWidth*2-1;ty=e.clientY/window.innerHeight*2-1
+      if(!frame)frame=requestAnimationFrame(tick)
+    }
+    window.addEventListener('pointermove',move,{passive:true})
+    return()=>{window.removeEventListener('pointermove',move);cancelAnimationFrame(frame)}
+  },[])
   const [habitForm,setHabitForm]=useState(null),[wellDay,setWellDay]=useState(''),[scheduleText,setScheduleText]=useState(''),[scheduleEdit,setScheduleEdit]=useState(-1),[manual,setManual]=useState(false),[manualMinutes,setManualMinutes]=useState(25)
   const recordFocus=n=>update(d=>{d.focus.push({date:dateKey(),minutes:n});const h=d.habits.find(h=>h.id==='focus');if(h)d.edits[dateKey()+'_focus']={status:'Completed',note:n+' focus minutes'}})
   const [month,setMonth]=useState(dateKey().slice(0,7)),[edit,setEdit]=useState(null),[weekday,setWeekday]=useState((new Date().getDay()+6)%7)
@@ -28,7 +48,10 @@ export function Command({data,update,route,go}) {
   const selected=edit&&data.habits.find(h=>h.id===edit.id)
   const key=edit&&month+'-'+String(edit.day).padStart(2,'0')+'_'+edit.id
   const entry=key&&data.edits[key]
-  const saveEdit=(status,note)=>update(d=>{d.edits[key]={status,note}})
+  const saveEdit=(status,note)=>{
+    if(status==='Completed'&&entry?.status!=='Completed')setCompletion(n=>n+1)
+    update(d=>{d.edits[key]={status,note}})
+  }
   const book=data.books.find(b=>b.status==='Reading')
   const pct=book?Math.round(book.pages/book.total*100):0
   const focus=Array.from({length:7},(_,i)=>{
@@ -37,7 +60,7 @@ export function Command({data,update,route,go}) {
   })
   const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
   return <>
-    <div className="instrument-grid">
+    <div className="instrument-grid command-grid" ref={grid}>
       <div className="side-stack">
         <Panel title="Focus & Study Telemetry" code="CH.01"><Wave values={focus.map(f=>f.minutes/8)}/><div className="readout"><span>7 DAY FOCUS</span><b>{data.focus.filter(f=>f.date>=dateKey(new Date(Date.now()-6*86400000))).reduce((n,f)=>n+f.minutes,0)} MIN</b></div>
           <button onClick={()=>setManual(!manual)}>+ Log Manual Session</button>{manual&&<form onSubmit={e=>{e.preventDefault();recordFocus(+manualMinutes);setManual(false)}}><label>Minutes<input type="number" min="1" required value={manualMinutes} onChange={e=>setManualMinutes(e.target.value)}/></label><button>Save Session</button></form>}</Panel>
@@ -46,6 +69,7 @@ export function Command({data,update,route,go}) {
       </div>
       <section className="orbital-panel"><div className="orbit-heading"><span>ORBITAL HABIT MATRIX</span><label><input aria-label="Selected month" type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setEdit(null)}}}/></label></div>
         <React.Suspense fallback={<div className="spiderman-stage stage-loading">Loading 3D stage…</div>}><SpidermanCenterpiece3D rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning}
+          quotes={data.principles.filter(p=>p.pinned).map(p=>p.text)} completion={completion}
           onWedge={(id,day)=>setEdit({id,day})}
           fallback={<Orbit route={route} onNavigate={go} rings={rings} dayCount={daysInMonth(month)} onWedge={(id,day)=>setEdit({id,day})}/>}/></React.Suspense>
         <div className="matrix-access"><label>Habit & day
