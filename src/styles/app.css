@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 :root{font-family:'IBM Plex Mono',Consolas,monospace;font-variant-numeric:tabular-nums;color-scheme:dark;background:#0a0b0d;color:#e6edf3}
 *{box-sizing:border-box}
@@ -176,3 +175,21 @@ main:has(.command-grid){max-width:none}
   .command-grid>.side-stack .panel{backdrop-filter:none}
   .command-grid .spiderman-stage:before{top:38%;font-size:10vw}
 }
+:root{--font-display:'Syne','Space Grotesk',Arial,sans-serif;--font-body:'Inter','Space Grotesk',Arial,sans-serif;--font-data:'JetBrains Mono',Consolas,monospace;font-family:var(--font-body)}
+.app{font-family:var(--font-body);background-image:radial-gradient(ellipse at 50% 22%,#0e141c 0%,transparent 64%),linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px)}
+.page-heading h1,.page-heading h2,.gauge-value,.timer strong{font-family:var(--font-display);font-weight:700;letter-spacing:-.045em}
+.page-heading h1{font-size:clamp(28px,3.4vw,50px)}
+.status,.eyebrow,.panel-head,.orbit-heading,.heading-date,.readout,th,td,.svg-muted,.switch-label,.stage-caption,.speech-hud,.matrix-access,.orbit-legend,.heat-row,footer,small,.module-nav small,.timer strong,.gauge-value{font-variant-numeric:tabular-nums}
+.status,.eyebrow,.panel-head,.orbit-heading,.heading-date,.readout,th,.svg-muted,.switch-label,.stage-caption,.speech-hud,.heat-row,footer,small,.orbit-legend,.tags,.signal-marker{font-family:var(--font-data)}
+.status,.readout,.heading-date,.svg-muted{letter-spacing:.06em}
+.panel,.orbital-panel,.inline-editor,.archive-index{background-color:rgba(9,12,17,.48);border-color:rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.panel:before,.orbital-panel:before{border-color:rgba(78,205,196,.35)}
+.panel-head{background:transparent;border-color:rgba(255,255,255,.07)}
+.command-grid>.side-stack .panel{background:rgba(9,12,17,.48);backdrop-filter:blur(16px);border-color:rgba(255,255,255,.07)}
+.command-grid .spiderman-stage{background:radial-gradient(ellipse at 50% 45%,#0e141c 0%,#080b10 42%,#030405 83%)}
+.command-grid .spiderman-stage:before{font-family:var(--font-display);font-weight:800;font-size:min(7.1vw,9rem);letter-spacing:-.04em;color:rgba(230,237,243,.045)}
+@media(min-width:1200px) and (prefers-reduced-motion:no-preference){
+  .command-grid>.side-stack:first-child{transform:perspective(1400px) translateX(calc(var(--parallax-x)*5px)) rotateY(calc(4deg + var(--parallax-x)*1deg))}
+  .command-grid>.side-stack:last-child{transform:perspective(1400px) translateX(calc(var(--parallax-x)*5px)) rotateY(calc(-4deg + var(--parallax-x)*1deg))}
+}
+@media(max-width:767px){.command-grid .spiderman-stage:before{font-size:7.1vw}.page-heading h1{font-size:28px}.heading-date{display:none}}

@@ -7,7 +7,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
 const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
-const HERO_HEIGHT = 4.2
+const HERO_HEIGHT = 4.5
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -156,10 +156,10 @@ function Lights({ focusRunning }: { focusRunning: boolean }) {
   })
   return <>
     <ambientLight ref={ambient} color="#5B7387" intensity={0.45} />
-    <directionalLight color="#FFF1D6" intensity={1.6} position={[3, 5, 5]} />
+    <directionalLight color="#FFF2D8" intensity={1.7} position={[3, 5, 5]} />
     <directionalLight color="#D4E8FF" intensity={0.65} position={[-2, 2, 5]} />
-    <directionalLight ref={rim} color="#4ECDC4" intensity={3.5} position={[-3.5, 3.2, -3]} />
-    <directionalLight color="#E5A93C" intensity={2.8} position={[3.5, 2.2, -2.5]} />
+    <directionalLight ref={rim} color="#4ECDC4" intensity={3.6} position={[-3.5, 3, -2.8]} />
+    <directionalLight color="#E5A93C" intensity={2.8} position={[3.5, 2.2, -2.4]} />
     <pointLight ref={bounce} color="#E5A93C" intensity={1.2} position={[0, -1.1, 0.4]} />
   </>
 }
@@ -169,12 +169,12 @@ function CameraFit() {
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null)
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
-    let distance = 6.2
+    let distance = 4.9
     const sample = new THREE.Vector3()
     const tilt = -Math.PI * 0.42
     for (; distance < 20; distance += 0.1) {
       camera.position.set(0, 1.35, distance)
-      camera.lookAt(0, 0.55, 0)
+      camera.lookAt(0, 0.65, 0)
       camera.updateMatrixWorld()
       let fits = true
       for (let i = 0; i < 64; i++) {
@@ -183,14 +183,14 @@ function CameraFit() {
         sample.set(2.3 * Math.cos(a), -1.65 + y * Math.cos(tilt), y * Math.sin(tilt)).project(camera)
         if (Math.abs(sample.x) > 0.93 || Math.abs(sample.y) > 0.93) { fits = false; break }
       }
-      sample.set(0, 2.6, 0).project(camera)
+      sample.set(0, 2.9, 0).project(camera)
       if (fits && sample.y < 0.9) break
     }
-    controls.current?.target.set(0, 0.55, 0)
+    controls.current?.target.set(0, 0.65, 0)
     controls.current?.update()
     invalidate()
   }, [camera, size.width, size.height, invalidate])
-  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.55, 0]}
+  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.65, 0]}
     maxPolarAngle={Math.PI * 0.56} minPolarAngle={Math.PI * 0.24}
     maxAzimuthAngle={0.6} minAzimuthAngle={-0.6} enableDamping dampingFactor={0.06} />
 }
@@ -259,7 +259,7 @@ function Atmosphere({ reduced, pointer }: { reduced: boolean; pointer: React.Ref
     if (particles.current) particles.current.position.x = Math.sin(t * 0.16) * 0.06
   })
   return <>
-    <fog attach="fog" args={['#05070A', 7, 18]} />
+    <fog attach="fog" args={['#040608', 6.5, 16]} />
     <pointLight ref={spot} color="#4ECDC4" intensity={0.7} position={[0, 1, -1.5]} />
     <mesh ref={glow} position={[0, 0.25, -1.1]}>
       <planeGeometry args={[5.8, 5.8]} />
@@ -401,7 +401,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
   }, [])
   return <div className="spiderman-stage">
     <StageBoundary fallback={fallback}>
-      <Canvas camera={{ position: [0, 1.35, 6.2], fov: 36 }} dpr={[1, 1.5]}
+      <Canvas camera={{ position: [0, 1.35, 4.9], fov: 38 }} dpr={[1, 1.5]}
         frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true }}
         fallback={fallback}>
         <CameraFit />
