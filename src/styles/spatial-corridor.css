@@ -38,14 +38,14 @@
 .spatial-deck .corridor-wing .ranking-panel .table-wrap{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
 .spatial-deck .corridor-wing .ranking-panel .table-wrap::-webkit-scrollbar{display:none}
 .spatial-deck .corridor-wing .daily-chart .chart-bars{min-width:620px}
-.music-orbit-overlay{position:absolute;inset:0;z-index:4;opacity:0;visibility:hidden;pointer-events:none}
+.music-orbit-overlay{position:absolute;inset:0;z-index:8;opacity:0;visibility:hidden;pointer-events:none}
 .music-orbit-cards{position:absolute;inset:0;pointer-events:none}
 .music-orbit-card,.music-orbit-overlay .audio-pill{
  position:absolute;top:0;left:0;pointer-events:auto;color:#f5f8fc;
  background:rgba(12,18,28,.82);border:1px solid rgba(159,176,196,.25);
  border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.1)
 }
-.music-orbit-card{width:clamp(145px,14vw,210px);padding:10px 14px;text-align:left;display:grid;gap:3px;opacity:0}
+.music-orbit-card{width:min(200px,calc(100vw - 56px));padding:10px 12px;text-align:left;display:grid;gap:3px;opacity:0;background:rgba(8,12,18,.72);backdrop-filter:blur(10px);border-color:rgba(255,255,255,.12)}
 .music-orbit-card:before{content:'';position:absolute;top:0;left:10%;width:80%;height:1px;background:linear-gradient(90deg,transparent,#4ecdc4,#e5a93c,transparent)}
 .music-orbit-card:hover,.music-orbit-card:focus-visible,.music-orbit-card[aria-pressed=true]{border-color:#4ecdc4}
 .music-orbit-card small{font:500 10px var(--font-mono);color:#9fb0c4}
