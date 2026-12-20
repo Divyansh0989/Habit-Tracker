@@ -12,8 +12,7 @@ import { StageSurroundings } from './StageSurroundings'
 import { getCommandScrollProgress } from '../animation/commandScroll'
 import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
 
-// Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
-// Keep the hero square to the camera; pointer tracking adds the subtle turn.
+// Zero keeps the normalized hero square to the camera; tracking is applied to the head and neck.
 const MODEL_Y_ROTATION = 0
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.75
@@ -34,109 +33,29 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
-type PoseBone = {
+type BreathingBone = {
   bone: THREE.Bone
   restQuaternion: THREE.Quaternion
-  offset: THREE.Quaternion
-  axis: THREE.Vector3
-  angle: number
-  breath: number
-  secondaryAxis?: THREE.Vector3
-  secondaryAngle: number
 }
 
-function relaxPose(obj: THREE.Object3D) {
+function inspectRig(obj: THREE.Object3D) {
   const bones: THREE.Bone[] = []
   obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
   const boneKey = (bone: THREE.Bone) => bone.name.toLowerCase().replace(/[^a-z0-9]/g, '')
   const find = (pattern: RegExp) => bones.find(b => pattern.test(boneKey(b)) && !/twist|deform|base/i.test(b.name))
-  const restQuaternions = new Map(bones.map(bone => [bone, bone.quaternion.clone()]))
-  const moveToward = (bone: THREE.Bone | undefined, child: THREE.Bone | undefined, direction: THREE.Vector3) => {
-    if (!bone || !child) return
-    obj.updateMatrixWorld(true)
-    const parent = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion()
-    const localChildDirection = child.position.clone().applyQuaternion(bone.quaternion).normalize()
-    const targetParentDirection = direction.clone().normalize().applyQuaternion(parent.clone().invert()).normalize()
-    if (localChildDirection.lengthSq() < 0.5 || targetParentDirection.lengthSq() < 0.5) return
-    const delta = new THREE.Quaternion().setFromUnitVectors(localChildDirection, targetParentDirection)
-    bone.quaternion.premultiply(delta)
-    bone.updateMatrixWorld(true)
-    obj.updateMatrixWorld(true)
-  }
-  let posed = false
-  const shoulders: Array<{ bone: THREE.Bone; sign: number }> = []
-  const upperArms: Array<{ bone: THREE.Bone; sign: number }> = []
-  const forearms: Array<{ bone: THREE.Bone; sign: number }> = []
-  const hands: Array<{ bone: THREE.Bone; sign: number }> = []
-  const fingers: THREE.Bone[] = []
-  const thumbs: Array<{ bone: THREE.Bone; sign: number }> = []
-  const upperLegs: Array<{ bone: THREE.Bone; sign: number }> = []
-  for (const side of ['l', 'r'] as const) {
-    const sideName = side === 'l' ? 'left' : 'right'
-    const sign = side === 'l' ? 1 : -1
-    // Covers the asset's mixamorig:LeftArm_09 / RightArm_033 names as well as common Blender rigs.
-    const upper = find(new RegExp('(?:' + sideName + 'arm|arm' + side + ')'))
-    const lower = find(new RegExp('(?:' + sideName + 'forearm|forearm' + side + '|lowerarm' + side + ')'))
-    const hand = find(new RegExp('(?:' + sideName + 'hand|hand' + side + ')'))
-    const shoulder = find(new RegExp('(?:' + sideName + 'shoulder|shoulder' + side + ')'))
-    if (shoulder) shoulders.push({ bone: shoulder, sign })
-    if (!upper || !lower) continue
-    obj.updateMatrixWorld(true)
-    const a = upper.getWorldPosition(new THREE.Vector3())
-    const b = lower.getWorldPosition(new THREE.Vector3())
-    const outward = Math.sign(b.x - a.x) || sign
-    moveToward(upper, lower, new THREE.Vector3(outward * 0.22, -1, 0.04))
-    moveToward(lower, hand, new THREE.Vector3(sign * 0.12, -1, side === 'l' ? 0.32 : 0.23))
-    upperArms.push({ bone: upper, sign: outward })
-    forearms.push({ bone: lower, sign })
-    if (hand) hands.push({ bone: hand, sign })
-    const thumb = find(new RegExp(sideName + 'handthumb1'))
-    if (thumb) thumbs.push({ bone: thumb, sign })
-    for (const fingerName of ['index', 'middle', 'ring', 'pinky']) {
-      const finger = find(new RegExp(sideName + 'hand' + fingerName + '1'))
-      if (finger) fingers.push(finger)
-    }
-    posed = true
-    const upperLeg = find(new RegExp('(?:' + sideName + 'upleg|upleg' + side + '|thigh' + side + ')'))
-    if (upperLeg) upperLegs.push({ bone: upperLeg, sign })
-  }
   const spineBones = bones.filter(bone => /spine/.test(boneKey(bone)) && !/spine3|spine03/.test(boneKey(bone)))
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
-  const framePoses: PoseBone[] = []
-  const addPose = (bone: THREE.Bone | undefined, axis: THREE.Vector3, angle = 0, breath = 0, secondaryAxis?: THREE.Vector3, secondaryAngle = 0) => {
-    if (!bone) return
-    const restQuaternion = restQuaternions.get(bone)
-    if (!restQuaternion) return
-    framePoses.push({
-      bone,
-      restQuaternion,
-      offset: restQuaternion.clone().invert().multiply(bone.quaternion),
-      axis,
-      angle,
-      breath,
-      secondaryAxis,
-      secondaryAngle,
-    })
-  }
-  shoulders.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.05, sign * 0.012, new THREE.Vector3(1, 0, 0), -0.035))
-  upperArms.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.04))
-  forearms.forEach(({ bone }) => addPose(bone, new THREE.Vector3(1, 0, 0), 0.17))
-  hands.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 1, 0), -sign * 0.12))
-  thumbs.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(1, 0, 0), sign * 0.14))
-  fingers.forEach(bone => addPose(bone, new THREE.Vector3(1, 0, 0), 0.3))
-  upperLegs.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.08))
-  spineBones.forEach(bone => addPose(bone, new THREE.Vector3(1, 0, 0), -0.02, 0.027 / Math.max(spineBones.length, 1)))
-  return { posed, poseBones: framePoses, head, neck }
+  const feet = bones.filter(bone => /(?:leftfoot|rightfoot|footl|footr)/.test(boneKey(bone)))
+  const breathingBones: BreathingBone[] = spineBones.map(bone => ({ bone, restQuaternion: bone.quaternion.clone() }))
+  return { hasBones: bones.length > 0, breathingBones, head, neck, feet }
 }
 
-function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurrent, hovered }: {
+function Model({ reduced, pointer, reaction, onSelect, hovered }: {
   reduced: boolean
-  focusRunning: boolean
   pointer: React.RefObject<{ x: number; y: number }>
   reaction: React.RefObject<number>
   onSelect: () => void
-  scrollCurrent: React.RefObject<number>
   hovered: React.RefObject<boolean>
 }) {
   const gltf = useGLTF(MODEL_URL)
@@ -182,9 +101,22 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
         }
       }
     })
-    const rig = relaxPose(obj)
-    if (!rig.posed) console.info('No matching arm rig. Model nodes:', (() => { const names: string[] = []; obj.traverse(n => names.push(n.name)); return names })())
     obj.updateMatrixWorld(true)
+    const rig = inspectRig(obj)
+    const sourceBox = new THREE.Box3().setFromObject(obj)
+    const sourceSize = sourceBox.getSize(new THREE.Vector3())
+    // Three.js is Y-up. Blender files that still arrive Z-up need a coordinate conversion;
+    // clean Y-up exports keep the neutral model transform.
+    if (sourceSize.z > sourceSize.y * 1.25) {
+      const headHeight = rig.head?.getWorldPosition(new THREE.Vector3()).z ?? sourceBox.max.z
+      const footHeight = rig.feet.length
+        ? rig.feet.reduce((total, bone) => total + bone.getWorldPosition(new THREE.Vector3()).z, 0) / rig.feet.length
+        : sourceBox.min.z
+      const axisCorrection = new THREE.Matrix4().makeRotationX(headHeight < footHeight ? Math.PI / 2 : -Math.PI / 2)
+      for (const child of obj.children) child.applyMatrix4(axisCorrection)
+      obj.updateMatrixWorld(true)
+    }
+    if (!rig.hasBones) console.info('Model has no skeletal rig; using root-level idle tracking.')
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
@@ -192,7 +124,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       const parent = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion()
       return { bone, rest: bone.quaternion.clone(), parent, inverse: parent.clone().invert(), target: new THREE.Quaternion() }
     })
-    return { obj, rig, poseRotation: new THREE.Quaternion(), turn: new THREE.Quaternion(),
+    return { obj, rig, breathRotation: new THREE.Quaternion(), breathAxis: new THREE.Vector3(1, 0, 0), turn: new THREE.Quaternion(),
       tracking,
       turnEuler: new THREE.Euler(),
       scale: size.y > 0 ? HERO_HEIGHT / size.y : 1, offset: [-center.x, -box.min.y, -center.z] as [number, number, number] }
@@ -221,23 +153,13 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     smooth.y = pointer.current.y
     const hasTracking = normalized.tracking.length > 0
     const target = reduced || hasTracking ? 0 : smooth.x * 0.38
-    const scroll = scrollCurrent.current
-    if (anchor.current) anchor.current.position.y = -1.5
-    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target + 0.18 * scroll, 14, delta)
-    group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, focusRunning ? 0.045 : 0, 4, delta)
+    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target, 14, delta)
+    group.current.rotation.x = 0
     const { head } = normalized.rig
-    const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4)
-    for (const pose of normalized.rig.poseBones) {
-      pose.bone.quaternion.copy(pose.restQuaternion).multiply(pose.offset)
-      const angle = pose.angle + pose.breath * breath
-      if (angle !== 0) {
-        normalized.poseRotation.setFromAxisAngle(pose.axis, angle)
-        pose.bone.quaternion.multiply(normalized.poseRotation)
-      }
-      if (pose.secondaryAxis && pose.secondaryAngle !== 0) {
-        normalized.poseRotation.setFromAxisAngle(pose.secondaryAxis, pose.secondaryAngle)
-        pose.bone.quaternion.multiply(normalized.poseRotation)
-      }
+    const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.015
+    for (const pose of normalized.rig.breathingBones) {
+      normalized.breathRotation.setFromAxisAngle(normalized.breathAxis, breath / Math.max(normalized.rig.breathingBones.length, 1))
+      pose.bone.quaternion.copy(pose.restQuaternion).multiply(normalized.breathRotation)
       pose.bone.updateMatrixWorld(true)
     }
     if (hasTracking) {
@@ -254,8 +176,6 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
         track.target.copy(track.inverse).multiply(normalized.turn).multiply(track.parent).multiply(track.rest)
         track.bone.quaternion.slerp(track.target, reduced ? 1 : 1 - Math.exp(-14 * delta))
       }
-    } else if (!reduced) {
-      group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.18, 14, delta)
     }
   })
   return <group ref={anchor} position={[0, -1.5, 0]}><group ref={group}>
@@ -559,7 +479,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
         <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} reaction={reaction} />
         <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={true} />
         <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} scrollCurrent={scrollCurrent} hovered={hovered} />
-        <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={pulse} scrollCurrent={scrollCurrent} hovered={hovered} /></Suspense>
+        <Suspense fallback={null}><Model reduced={reduced} pointer={pointer} reaction={reaction} onSelect={pulse} hovered={hovered} /></Suspense>
       </Canvas>
     </StageBoundary>
     </div>
