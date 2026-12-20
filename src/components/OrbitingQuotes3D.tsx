@@ -45,7 +45,7 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
   const heroRect = useRef<Rect>({ left: 0, right: 0, top: 0, bottom: 0 })
   useLayoutEffect(() => {
     const overlay = nodes.current[0]?.parentElement
-    const hero = overlay?.closest('.deck-hero')
+    const hero = overlay?.closest('.spatial-deck')
     if (!overlay || !hero) return
     const measure = () => {
       const bounds = overlay.getBoundingClientRect()
@@ -54,7 +54,7 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
         left: r.left - bounds.left, right: r.right - bounds.left,
         top: r.top - bounds.top, bottom: r.bottom - bounds.top,
       })
-      const blocked = Array.from(hero.querySelectorAll('.telemetry-chip,.stage-title,.deck-dock,.audio-panel'))
+      const blocked = Array.from(hero.querySelectorAll('.telemetry-chip,.stage-title,.deck-dock,.memory-shard,.audio-pill'))
         .map(el => relative(el.getBoundingClientRect()))
       layout.current = {
         left: canvas.left - bounds.left, top: canvas.top - bounds.top,

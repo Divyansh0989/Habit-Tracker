@@ -42,9 +42,9 @@ function Chip({id,detail,open,children,side,active=false}) {
     <button className="chip-main" onClick={()=>open(id)} aria-haspopup="dialog"><small>{labels[id]}</small><strong>{detail}</strong>{children}</button>
   </div>
 }
-const HeroStage=React.memo(function HeroStage({focusRunning,completion}){
+const HeroStage=React.memo(function HeroStage({focusRunning,completion,rings,dayCount,month,onWedge}){
   return <div className="deck-scene"><React.Suspense fallback={<div className="spiderman-stage stage-loading">Loading 3D stage...</div>}>
-    <SpidermanCenterpiece3D focusRunning={focusRunning} completion={completion}
+    <SpidermanCenterpiece3D rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} focusRunning={focusRunning} completion={completion}
       fallback={<div className="stage-fallback">3D stage unavailable. The progress deck remains available below.</div>}/>
   </React.Suspense></div>
 })
@@ -89,14 +89,14 @@ export function Command({data,update,route,go}) {
   const totalFocus=focus.reduce((n,f)=>n+f.minutes,0)
   const shiftMonth=n=>{const [y,m]=month.split('-').map(Number);setMonth(dateKey(new Date(y,m-1+n,1)).slice(0,7));setEdit(null);setInspector(null)}
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
-  const toggleDay=(id,day)=>{
+  const toggleDay=React.useCallback((id,day)=>{
     const key=month+'-'+String(day).padStart(2,'0')+'_'+id
     update(d=>{
       const previous=d.edits[key]
       d.edits[key]={...previous,status:previous?.status==='Completed'?'':'Completed'}
     })
     setCompletion(n=>n+1)
-  }
+  },[month,update])
   const toggleTimer=React.useRef(clock.toggle)
   toggleTimer.current=clock.toggle
   useEffect(()=>{
@@ -119,9 +119,9 @@ export function Command({data,update,route,go}) {
     window.dispatchEvent(new CustomEvent('chronos:chip-focus',{detail:side}))
   }
   return <div className="spatial-deck" ref={deck}>
+    <HeroStage focusRunning={focusRunning} completion={completion} rings={rings} dayCount={daysInMonth(month)} month={month} onWedge={toggleDay}/>
     <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
     <div className="deck-sticky">
-    <HeroStage focusRunning={focusRunning} completion={completion}/>
     <div className="beat-overview">
     <div className="stage-title">
       <span>PERSONAL OPERATING SYSTEM</span>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import available from 'virtual:music-inventory'
 import { musicTracks } from '../data/musicTracks'
+import '../styles/memory-shards.css'
 
 const time = seconds => {
   const s = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0
@@ -8,6 +9,7 @@ const time = seconds => {
 }
 
 export function AudioMemoryDeck() {
+  const root = useRef(null)
   const audio = useRef(null)
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -29,9 +31,23 @@ export function AudioMemoryDeck() {
     pendingPlay.current = false
     el.play().catch(() => setPlaying(false))
   }, [index, ready])
+  useEffect(() => {
+    const media = matchMedia('(prefers-reduced-motion: reduce)')
+    const move = e => {
+      if (media.matches || !root.current) return
+      root.current.style.setProperty('--parallax-x', String(e.clientX / innerWidth * 2 - 1))
+      root.current.style.setProperty('--parallax-y', String(e.clientY / innerHeight * 2 - 1))
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    return () => window.removeEventListener('pointermove', move)
+  }, [])
   const select = (next, autoplay = false) => {
     const n = (next + musicTracks.length) % musicTracks.length
-    if (n === index) return
+    window.dispatchEvent(new Event('chronos:memory-select'))
+    if (n === index) {
+      if (autoplay && ready) audio.current?.play().catch(() => setPlaying(false))
+      return
+    }
     audio.current?.pause()
     pendingPlay.current = autoplay
     setPlaying(false); setPosition(0); setDuration(0); setFailed(false); setIndex(n)
@@ -42,31 +58,30 @@ export function AudioMemoryDeck() {
     if (el.paused) el.play().catch(() => setPlaying(false))
     else el.pause()
   }
-  return <div className="beat-audio" aria-label="Music and memories">
-    <section className="audio-panel audio-player" aria-label="Audio deck">
-      <div className="audio-eyebrow">AUDIO DECK <span className={'equalizer' + (playing ? ' playing' : '')} aria-hidden="true"><i/><i/><i/><i/></span></div>
-      <small>NOW PLAYING</small><h2>{track.title}</h2>
-      <p>{track.subtitle}</p>
-      {ready ? <audio key={track.id} ref={audio} src={track.filePath} preload="metadata"
-        onLoadedMetadata={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:track.duration)}
+  return <div ref={root} className="beat-audio" aria-label="Music and memories">
+    <div className="memory-shards" aria-label="Spider-Man memories">
+      {musicTracks.map((t,i)=><button key={t.id} className={'memory-shard shard-'+i} aria-pressed={i===index} onClick={()=>select(i,true)}>
+        <span className="shard-index">{String(i+1).padStart(2,'0')} <i className="shard-wave" aria-hidden="true"/></span>
+        <strong>{t.title}</strong><small>{t.subtitle}</small>
+      </button>)}
+    </div>
+    <section className="audio-pill" aria-label="Audio controls">
+      {ready && <audio key={track.id} ref={audio} src={track.filePath} preload="metadata"
+        onLoadedMetadata={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}
         onTimeUpdate={e=>setPosition(e.currentTarget.currentTime)}
         onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
-        onEnded={()=>{setPlaying(false);setPosition(0)}} onError={()=>{setFailed(true);setPlaying(false)}} /> : null}
-      {!ready && <span className="audio-badge">Drop MP3 in public/music/</span>}
-      <input aria-label="Playback position" type="range" min="0" max={duration || 1} step=".1" value={Math.min(position,duration || 1)} disabled={!ready || !duration}
+        onEnded={()=>{setPlaying(false);setPosition(0)}} onError={()=>{setFailed(true);setPlaying(false)}} />}
+      <div className="pill-track"><span className={'equalizer'+(playing?' playing':'')} aria-hidden="true"><i/><i/><i/><i/></span><strong>{track.title}</strong></div>
+      <div className="pill-controls"><button aria-label="Previous track" onClick={()=>select(index-1,playing)}>‹</button>
+        <button className="pill-play" aria-label={playing?'Pause':'Play'} disabled={!ready} onClick={toggle}>{playing?'Ⅱ':'▶'}</button>
+        <button aria-label="Next track" onClick={()=>select(index+1,playing)}>›</button>
+        <button aria-label={volume?'Mute':'Unmute'} onClick={()=>setVolume(v=>v?0:0.7)}>{volume?'◖))':'Muted'}</button>
+      </div>
+      <div className="pill-timeline"><input aria-label="Playback position" type="range" min="0" max={duration||1} step=".1" value={Math.min(position,duration||1)} disabled={!ready||!duration}
         onChange={e=>{if(audio.current){audio.current.currentTime=+e.target.value;setPosition(+e.target.value)}}}/>
-      <div className="audio-time"><span>{time(position)}</span><span>{time(duration)}</span></div>
-      <div className="audio-controls"><button aria-label="Previous track" onClick={()=>select(index-1,playing)}>◀</button>
-        <button disabled={!ready} onClick={toggle}>{playing?'Pause':'Play'}</button>
-        <button aria-label="Next track" onClick={()=>select(index+1,playing)}>▶</button>
-        <button onClick={()=>setVolume(v=>v?0:0.7)} aria-label={volume?'Mute':'Unmute'}>{volume?'Mute':'Unmute'}</button></div>
-      <label className="audio-volume">Volume <input type="range" min="0" max="1" step=".01" value={volume} onChange={e=>setVolume(+e.target.value)}/></label>
-    </section>
-    <section className="audio-panel memory-list" aria-label="Spider-Man memories">
-      <div className="audio-eyebrow">SPIDER-MAN MEMORIES</div>
-      {musicTracks.map((t,i)=><button key={t.id} aria-pressed={i===index} onClick={()=>select(i,true)}>
-        <span>{String(i+1).padStart(2,'0')}</span><div><strong>{t.title}</strong><small>{t.subtitle}</small></div>
-      </button>)}
+        <span>{time(position)} / {time(duration)}</span></div>
+      <label className="pill-volume">Volume <input type="range" min="0" max="1" step=".01" value={volume} onChange={e=>setVolume(+e.target.value)}/></label>
+      {!ready && <small className="pill-missing">● awaiting {track.filePath}</small>}
     </section>
   </div>
 }

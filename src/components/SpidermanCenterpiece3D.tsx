@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { HabitBand } from './HabitBand'
 import { StageSurroundings } from './StageSurroundings'
 import { getCommandScrollProgress } from '../animation/commandScroll'
 import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
@@ -11,7 +12,12 @@ import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
 const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.75
+type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
+  rings: HabitRing[]
+  dayCount: number
+  month: string
+  onWedge: (id: string, day: number) => void
   focusRunning: boolean
   completion?: number
   fallback: React.ReactNode
@@ -146,14 +152,14 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     return () => { action?.stop() }
   }, [actions, names, reduced])
   useFrame(({ clock }, delta) => {
-    if (!group.current || scrollCurrent.current >= 0.96) return
+    if (!group.current) return
     const smooth = smoothPointer.current
     smooth.x = pointer.current.x
     smooth.y = pointer.current.y
     const hasTracking = normalized.tracking.length > 0
     const target = reduced || hasTracking ? 0 : smooth.x * 0.38
     const scroll = scrollCurrent.current
-    if (anchor.current) anchor.current.position.y = -1.33
+    if (anchor.current) anchor.current.position.y = -1.5
     group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target + 0.18 * scroll, 14, delta)
     group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, focusRunning ? 0.045 : 0, 4, delta)
     const { spine, head } = normalized.rig
@@ -178,7 +184,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.18, 14, delta)
     }
   })
-  return <group ref={anchor} position={[0, -1.33, 0]}><group ref={group}>
+  return <group ref={anchor} position={[0, -1.5, 0]}><group ref={group}>
     <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
     <mesh position={[0, HERO_HEIGHT / 2, 0]}
       onPointerOver={e => { e.stopPropagation(); hovered.current = true; gl.domElement.style.cursor = 'pointer' }}
@@ -190,7 +196,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   </group></group>
 }
 
-function Lights({ focusRunning, reduced, hovered }: { focusRunning: boolean; reduced: boolean; hovered: React.RefObject<boolean> }) {
+function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: boolean; reduced: boolean; hovered: React.RefObject<boolean>; reaction: React.RefObject<number> }) {
   const rim = useRef<THREE.PointLight>(null)
   const bounce = useRef<THREE.PointLight>(null)
   const ambient = useRef<THREE.HemisphereLight>(null)
@@ -199,7 +205,7 @@ function Lights({ focusRunning, reduced, hovered }: { focusRunning: boolean; red
     const blend = reduced ? 1 : 1 - Math.exp(-3 * delta)
     if (rim.current) {
       rim.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
-      rim.current.intensity = THREE.MathUtils.lerp(rim.current.intensity, hovered.current ? 6.8 : 6, blend)
+      rim.current.intensity = THREE.MathUtils.lerp(rim.current.intensity, (hovered.current ? 6.8 : 6) + Math.max(0, 1 - (performance.now() - reaction.current) / 850) * 2, blend)
     }
     if (bounce.current) {
       bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, blend)
@@ -221,6 +227,22 @@ function CameraFit({ focusRunning, reduced }: { focusRunning: boolean; reduced: 
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null)
   const chipFocus = useRef(0)
   const appliedFocus = useRef(0)
+  const depth = useRef(0)
+  const appliedDepth = useRef(0)
+  useEffect(() => {
+    const update = () => {
+      const amount = (id: string) => {
+        const top = document.getElementById(id)?.getBoundingClientRect().top ?? Infinity
+        return Math.max(0, Math.min(1, (window.innerHeight - top) / Math.max(1, window.innerHeight * 0.65)))
+      }
+      depth.current = amount('habits-rankings') * 0.75 + amount('habit-tracker') * 0.25
+      invalidate()
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update) }
+  }, [invalidate])
   useEffect(() => {
     const focus = (event: Event) => {
       chipFocus.current = reduced ? 0 : (event as CustomEvent<number>).detail
@@ -235,17 +257,19 @@ function CameraFit({ focusRunning, reduced }: { focusRunning: boolean; reduced: 
     const sample = new THREE.Vector3()
     const tilt = -Math.PI * 0.42
     for (; distance < 20; distance += 0.1) {
+      appliedDepth.current = 0
+      appliedFocus.current = 0
       camera.position.set(0, 1.45, distance)
       camera.lookAt(0, 0.72, 0)
       camera.updateMatrixWorld()
       let fits = true
       for (let i = 0; i < 32; i++) {
         const a = i / 32 * Math.PI * 2
-        const y = 1.06 * Math.sin(a)
-        sample.set(1.06 * Math.cos(a), -1.33, y).project(camera)
+        const y = 2.28 * Math.sin(a)
+        sample.set(2.28 * Math.cos(a), -1.55 - y * Math.cos(Math.PI * 0.42), y * Math.sin(Math.PI * 0.42)).project(camera)
         if (Math.abs(sample.x) > 0.93 || Math.abs(sample.y) > 0.93) { fits = false; break }
       }
-      sample.set(0, -1.33 + HERO_HEIGHT, 0).project(camera)
+      sample.set(0, -1.5 + HERO_HEIGHT, 0).project(camera)
       if (fits && sample.y < 0.78) break
     }
     controls.current?.target.set(0, 0.72, 0)
@@ -263,6 +287,16 @@ function CameraFit({ focusRunning, reduced }: { focusRunning: boolean; reduced: 
     }
     const orbit = controls.current
     if (!orbit) return
+    const nextDepth = reduced ? depth.current : THREE.MathUtils.damp(appliedDepth.current, depth.current, 4, delta)
+    const dz = nextDepth - appliedDepth.current
+    if (Math.abs(dz) > 0.0001) {
+      camera.position.x += dz * 0.3
+      camera.position.y += dz * 0.15
+      camera.position.z += dz * 1.2
+      appliedDepth.current = nextDepth
+      orbit.update()
+      invalidate()
+    }
     const focus = reduced ? 0 : THREE.MathUtils.damp(appliedFocus.current, chipFocus.current, 5, delta)
     if (Math.abs(focus - appliedFocus.current) > 0.0001) {
       camera.position.x += focus - appliedFocus.current
@@ -328,40 +362,59 @@ function Atmosphere({ reduced, pointer, particlesEnabled }: { reduced: boolean; 
   </>
 }
 
-function HeroPlatform({ reduced, reaction, hovered }: {
+function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scrollCurrent, hovered, month }: Pick<Props, 'rings' | 'dayCount' | 'onWedge' | 'month'> & {
+  onHover: (value: string) => void
   reduced: boolean
   reaction: React.RefObject<number>
+  scrollCurrent: React.RefObject<number>
   hovered: React.RefObject<boolean>
 }) {
+  const dais = useRef<THREE.Group>(null)
+  const spin = useRef(0)
   const shadow = useRadialTexture()
-  const glow = useRef<THREE.MeshBasicMaterial>(null)
+  const core = useRef<THREE.MeshBasicMaterial>(null)
+  const coreRing = useRef<THREE.Mesh>(null)
   const pulse = useRef<THREE.Mesh>(null)
   const pulseMaterial = useRef<THREE.MeshBasicMaterial>(null)
-  useFrame(({ clock }) => {
-    if (glow.current) glow.current.opacity = 0.28 + (hovered.current ? 0.12 : 0) + (reduced ? 0 : Math.sin(clock.elapsedTime * 1.3) * 0.025)
+  useFrame(({ clock }, delta) => {
+    if (dais.current) {
+      if (!reduced) spin.current = (spin.current + Math.min(delta, 0.1) * 0.12) % (Math.PI * 2)
+      dais.current.rotation.z = spin.current + 0.8 * scrollCurrent.current
+      dais.current.position.y = -1.55
+    }
+    if (core.current) {
+      core.current.opacity = 0.45 + (!reduced ? Math.sin(clock.elapsedTime * 1.4) * 0.08 : 0) + (hovered.current ? 0.15 : 0)
+    }
+    if (coreRing.current) coreRing.current.scale.setScalar(hovered.current ? 1.045 : 1)
     const elapsed = (performance.now() - reaction.current) / 850
     if (pulse.current && pulseMaterial.current) {
       pulse.current.visible = !reduced && elapsed >= 0 && elapsed < 1
       if (pulse.current.visible) {
         pulse.current.scale.setScalar(0.6 + elapsed * 1.7)
-        pulseMaterial.current.opacity = (1 - elapsed) * 0.65
+        pulseMaterial.current.opacity = (1 - elapsed) * 0.75
       }
     }
   })
-  return <group position={[0, -1.33, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-    <mesh><circleGeometry args={[0.78, 64]}/><meshBasicMaterial color="#0b1219" side={THREE.DoubleSide}/></mesh>
-    <mesh position={[0, 0, 0.006]} scale={[1.45, 0.95, 1]}>
-      <planeGeometry args={[1, 1]}/><meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.85} depthWrite={false}/>
+  const width = Math.min(0.13, 1.35 / Math.max(1, rings.length) * 0.72)
+  return <group ref={dais} position={[0, -1.55, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
+    <mesh><circleGeometry args={[0.66, 64]} /><meshBasicMaterial color="#101b22" side={THREE.DoubleSide} /></mesh>
+    <mesh position={[0, 0, 0.035]} scale={[1.1, 0.72, 1]}>
+      <planeGeometry args={[1, 1]} /><meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} />
     </mesh>
-    <mesh position={[0, 0, -0.02]} scale={[3.5, 3.5, 1]}>
-      <planeGeometry args={[1, 1]}/><meshBasicMaterial ref={glow} map={shadow} color="#4ECDC4" transparent blending={THREE.AdditiveBlending} depthWrite={false}/>
+    <mesh ref={coreRing} position={[0, 0, 0.04]}><ringGeometry args={[0.53, 0.54, 96]} />
+      <meshBasicMaterial ref={core} color="#E5A93C" transparent opacity={0.45} side={THREE.DoubleSide} />
     </mesh>
-    {[0.8, 1.06].map(r => <mesh key={r}><ringGeometry args={[r, r + 0.006, 96]}/>
-      <meshBasicMaterial color="#4ECDC4" transparent opacity={0.2} depthWrite={false} side={THREE.DoubleSide}/>
+    <mesh ref={pulse} position={[0, 0, 0.06]} visible={false}>
+      <ringGeometry args={[0.97, 1, 96]} /><meshBasicMaterial ref={pulseMaterial} color="#4ECDC4" transparent depthWrite={false} side={THREE.DoubleSide} />
+    </mesh>
+    {[0.68, 2.15, 2.26].map(r => <mesh key={r}>
+      <ringGeometry args={[r, r + 0.012, 128]} /><meshBasicMaterial color="#4ECDC4" transparent opacity={0.42} side={THREE.DoubleSide} />
     </mesh>)}
-    <mesh ref={pulse} position={[0, 0, 0.015]} visible={false}><ringGeometry args={[0.97, 1, 96]}/>
-      <meshBasicMaterial ref={pulseMaterial} color="#4ECDC4" transparent depthWrite={false}/>
-    </mesh>
+    {rings.map((ring, j) => {
+      const radius = 0.8 + j * (1.25 / Math.max(1, rings.length - 1))
+      return <HabitBand key={ring.id} name={ring.name} days={ring.days} index={j} radius={radius} width={width}
+        dayCount={dayCount} month={month} onHover={onHover} onWedge={day => { reaction.current = performance.now(); onWedge(ring.id, day) }} />
+    })}
   </group>
 }
 
@@ -399,31 +452,27 @@ function ScrollMotion({ current, reduced }: {
   return null
 }
 
-export function SpidermanCenterpiece3D({ focusRunning, completion = 0, fallback }: Props) {
+export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusRunning, completion = 0, fallback }: Props) {
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [paused, setPaused] = useState(false)
-  const hovered = useRef(false)
   const stage = useRef<HTMLDivElement>(null)
+  const hovered = useRef(false)
   const scrollCurrent = useRef(0)
+  const caption = useRef<HTMLDivElement>(null)
+  const onHover = React.useCallback((label: string) => {
+    if (caption.current) {
+      caption.current.textContent = label || month + ' · Drag to orbit · Select a day ring'
+      caption.current.classList.toggle('is-inspecting', !!label)
+    }
+  }, [month])
   const pointer = useRef({ x: 0, y: 0 })
   const reaction = useRef(-Infinity)
   const quoteNodes = useRef<(HTMLDivElement | null)[]>([])
   const mobileQuoteNodes = useRef<(HTMLDivElement | null)[]>([])
   const previousCompletion = useRef(completion)
   useEffect(() => {
-    const hero = stage.current?.closest('.deck-sticky')
-    if (!hero || !stage.current || typeof IntersectionObserver === 'undefined') return
-    const media = window.matchMedia('(max-width: 767px)')
-    const observer = new IntersectionObserver(([entry]) => {
-      setPaused(!entry.isIntersecting || entry.intersectionRatio <= 0.04)
-    }, { threshold: [0, 0.04] })
-    const observe = () => {
-      observer.disconnect()
-      observer.observe(media.matches ? stage.current! : hero)
-    }
-    observe()
-    media.addEventListener('change', observe)
-    return () => { observer.disconnect(); media.removeEventListener('change', observe) }
+    const react = () => { reaction.current = performance.now() }
+    window.addEventListener('chronos:memory-select', react)
+    return () => window.removeEventListener('chronos:memory-select', react)
   }, [])
   useEffect(() => {
     if (reduced) return
@@ -451,19 +500,20 @@ export function SpidermanCenterpiece3D({ focusRunning, completion = 0, fallback 
     <StageBoundary fallback={fallback}>
       <Canvas camera={{ position: [0, 1.45, 5.1], fov: 37 }} dpr={[1.25, 2]} shadows={false}
         onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.32 }}
-        frameloop={reduced || paused ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
+        frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
         <ScrollMotion current={scrollCurrent} reduced={reduced} />
         <OrbitingQuotes3D nodes={quoteNodes} mobileNodes={mobileQuoteNodes} reduced={reduced} scroll={scrollCurrent} />
         <CameraFit focusRunning={focusRunning} reduced={reduced} />
-        <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} />
-        <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={!paused} />
-        <HeroPlatform reduced={reduced} reaction={reaction} hovered={hovered} />
+        <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} reaction={reaction} />
+        <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={true} />
+        <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} scrollCurrent={scrollCurrent} hovered={hovered} />
         <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={pulse} scrollCurrent={scrollCurrent} hovered={hovered} /></Suspense>
       </Canvas>
     </StageBoundary>
     </div>
     <QuoteOverlay nodes={quoteNodes} mobileNodes={mobileQuoteNodes} />
+    <div className="stage-caption" ref={caption} aria-live="polite">{month + " · Drag to orbit · Select a day ring"}</div>
   </div>
 }
 

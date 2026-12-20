@@ -16,10 +16,14 @@ export function useCommandChoreography(root) {
       const p = getCommandScrollProgress()
       const overview = media.matches ? Number(p < 0.42) : 1 - clamp((p - 0.28) / 0.17)
       const audio = media.matches ? Number(p >= 0.42 && p < 0.95) : clamp((p - 0.42) / 0.1) * (1 - clamp((p - 0.85) / 0.15))
-      const stage = media.matches ? Number(p < 1) : 1 - clamp((p - 0.85) / 0.15)
+      const enter = id => clamp((window.innerHeight - (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity)) / Math.max(1, window.innerHeight * 0.65))
+      const analytics = enter('habits-rankings'), tracker = enter('habit-tracker')
+      const stage = 1 - analytics * 0.68 - tracker * 0.09
+      element.style.setProperty('--stage-interaction', p < 0.42 && analytics === 0 ? 'auto' : 'none')
       element.style.setProperty('--zone-progress', String(p))
       element.style.setProperty('--overview-fade', String(overview))
       element.style.setProperty('--audio-fade', String(audio))
+      element.style.setProperty('--shards-motion', audio > 0 && !media.matches ? 'running' : 'paused')
       element.style.setProperty('--stage-fade', String(stage))
       element.style.setProperty('--rail-progress', String(p))
       const overviewNode = element.querySelector('.beat-overview')
@@ -60,7 +64,7 @@ export function useCommandChoreography(root) {
       window.removeEventListener('chronos:stage-ready', refresh)
       media.removeEventListener('change', setup)
       context?.revert()
-      for (const p of ['--zone-progress','--overview-fade','--audio-fade','--stage-fade','--rail-progress']) element.style.removeProperty(p)
+      for (const p of ['--zone-progress','--overview-fade','--audio-fade','--stage-fade','--stage-interaction','--shards-motion','--rail-progress']) element.style.removeProperty(p)
     }
   }, [root])
 }
