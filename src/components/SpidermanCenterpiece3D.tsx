@@ -16,7 +16,8 @@ import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
 const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.65
-const DAIS_TOP_Y = -1.5
+const DAIS_TOP_Y = -1.62
+const DAIS_BASE_Y = -1.67
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -341,10 +342,10 @@ function CameraFit({ focusRunning, reduced }: { focusRunning: boolean; reduced: 
       for (let i = 0; i < 32; i++) {
         const a = i / 32 * Math.PI * 2
         const y = 2.28 * Math.sin(a)
-        sample.set(2.28 * Math.cos(a), -1.55 - y * Math.cos(Math.PI * 0.42), y * Math.sin(Math.PI * 0.42)).project(camera)
+        sample.set(2.28 * Math.cos(a), DAIS_BASE_Y - y * Math.cos(Math.PI * 0.45), y * Math.sin(Math.PI * 0.45)).project(camera)
         if (Math.abs(sample.x) > 0.93 || Math.abs(sample.y) > 0.93) { fits = false; break }
       }
-      sample.set(0, -1.5 + HERO_HEIGHT, 0).project(camera)
+      sample.set(0, DAIS_TOP_Y + HERO_HEIGHT, 0).project(camera)
       if (fits && sample.y < 0.78) break
     }
     controls.current?.target.set(0, 0.72, 0)
@@ -447,7 +448,7 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scroll
     if (dais.current) {
       if (!reduced) spin.current = (spin.current + Math.min(delta, 0.1) * 0.12) % (Math.PI * 2)
       dais.current.rotation.z = spin.current + 0.8 * scrollCurrent.current
-      dais.current.position.y = -1.55
+      dais.current.position.y = DAIS_BASE_Y
     }
     if (core.current) {
       core.current.opacity = 0.45 + (!reduced ? Math.sin(clock.elapsedTime * 1.4) * 0.08 : 0) + (hovered.current ? 0.15 : 0)
@@ -463,7 +464,7 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scroll
     }
   })
   const width = Math.min(0.13, 1.35 / Math.max(1, rings.length) * 0.72)
-  return <group ref={dais} position={[0, -1.55, 0]} rotation={[-Math.PI * 0.42, 0, 0]}>
+  return <group ref={dais} position={[0, DAIS_BASE_Y, 0]} rotation={[-Math.PI * 0.45, 0, 0]}>
     <mesh><circleGeometry args={[0.66, 64]} /><meshBasicMaterial color="#101b22" side={THREE.DoubleSide} /></mesh>
     <mesh position={[0, 0, 0.035]} scale={[1.1, 0.72, 1]}>
       <planeGeometry args={[1, 1]} /><meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} />
