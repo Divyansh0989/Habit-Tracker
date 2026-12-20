@@ -66,8 +66,7 @@ function relaxPose(obj: THREE.Object3D) {
   const spine = find(/^spine_03/i)
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
-  const pelvis = find(/^(pelvis|hips)/i)
-  return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck, pelvis }
+  return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
 }
 
 function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurrent, hovered }: {
@@ -94,8 +93,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       const material = original.clone()
       if (material instanceof THREE.MeshStandardMaterial) {
         material.envMapIntensity = 1.2
-        material.roughness = Math.max(material.roughness ?? 0.5, 0.72)
-        if (material.normalMap) material.normalScale.set(0.35, 0.35)
+        material.roughness = THREE.MathUtils.clamp(material.roughness, 0.3, 0.82)
         material.metalness = Math.min(material.metalness, 0.35)
       }
       lifted.set(original, material)
@@ -129,39 +127,6 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
-    const minY = box.min.y + size.y * 0.41
-    const maxY = box.min.y + size.y * 0.52
-    const maxAbsX = size.x * 0.17
-    const frontZThreshold = center.z + size.z * 0.025
-    const flattenStrength = 0.58
-    const vertexWorld = new THREE.Vector3()
-    const worldToLocal = new THREE.Matrix4()
-    obj.traverse(node => {
-      if (!(node instanceof THREE.Mesh) || !node.geometry?.attributes?.position) return
-      // GLTFLoader caches source geometries; isolate this model before editing vertices.
-      node.geometry = node.geometry.clone()
-      const position = node.geometry.attributes.position
-      worldToLocal.copy(node.matrixWorld).invert()
-      let modified = false
-      for (let i = 0; i < position.count; i++) {
-        vertexWorld.fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld)
-        const dy = (vertexWorld.y - (minY + maxY) * 0.5) / ((maxY - minY) * 0.5)
-        const dx = (vertexWorld.x - center.x) / maxAbsX
-        const dist = Math.sqrt(dx * dx + dy * dy)
-        if (dist >= 1 || vertexWorld.z <= frontZThreshold) continue
-        const weight = 0.5 * (1 + Math.cos(dist * Math.PI))
-        vertexWorld.z = THREE.MathUtils.lerp(vertexWorld.z, frontZThreshold, weight * flattenStrength)
-        vertexWorld.applyMatrix4(worldToLocal)
-        position.setXYZ(i, vertexWorld.x, vertexWorld.y, vertexWorld.z)
-        modified = true
-      }
-      if (modified) {
-        position.needsUpdate = true
-        // Preserve the GLB's authored smooth normals to avoid introducing a shading seam.
-        node.geometry.computeBoundingBox()
-        node.geometry.computeBoundingSphere()
-      }
-    })
     const restSpine = rig.spine?.quaternion.clone()
     const restHead = rig.head?.quaternion.clone()
     const tracking = [rig.head, rig.neck].filter((bone): bone is THREE.Bone => !!bone).map(bone => {
@@ -254,7 +219,7 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
   })
   return <>
     <hemisphereLight ref={ambient} color="#DCEEFF" groundColor="#2A1F14" intensity={1.45} />
-    <directionalLight color="#FFFFFF" intensity={2.6} position={[1.5, 6.2, 3.8]} />
+    <directionalLight color="#FFFFFF" intensity={3.4} position={[1.8, 3.8, 5.2]} />
     <pointLight ref={rim} color="#4ECDC4" intensity={6} position={[-3.2, 2.8, -2.5]} />
     <pointLight color="#E5A93C" intensity={4.5} position={[3.2, 2.2, -2.2]} />
     <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
