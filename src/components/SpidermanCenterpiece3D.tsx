@@ -93,7 +93,8 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       const material = original.clone()
       if (material instanceof THREE.MeshStandardMaterial) {
         material.envMapIntensity = 1.2
-        material.roughness = THREE.MathUtils.clamp(material.roughness, 0.3, 0.82)
+        material.roughness = Math.max(material.roughness ?? 0.5, 0.72)
+        if (material.normalMap) material.normalScale.set(0.35, 0.35)
         material.metalness = Math.min(material.metalness, 0.35)
       }
       lifted.set(original, material)
@@ -219,7 +220,7 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
   })
   return <>
     <hemisphereLight ref={ambient} color="#DCEEFF" groundColor="#2A1F14" intensity={1.45} />
-    <directionalLight color="#FFFFFF" intensity={3.4} position={[1.8, 3.8, 5.2]} />
+    <directionalLight color="#FFFFFF" intensity={2.6} position={[1.5, 6.2, 3.8]} />
     <pointLight ref={rim} color="#4ECDC4" intensity={6} position={[-3.2, 2.8, -2.5]} />
     <pointLight color="#E5A93C" intensity={4.5} position={[3.2, 2.2, -2.2]} />
     <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
