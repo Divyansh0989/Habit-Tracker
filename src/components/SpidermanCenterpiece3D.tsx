@@ -41,6 +41,8 @@ type PoseBone = {
   axis: THREE.Vector3
   angle: number
   breath: number
+  secondaryAxis?: THREE.Vector3
+  secondaryAngle: number
 }
 
 function relaxPose(obj: THREE.Object3D) {
@@ -67,6 +69,7 @@ function relaxPose(obj: THREE.Object3D) {
   const forearms: Array<{ bone: THREE.Bone; sign: number }> = []
   const hands: Array<{ bone: THREE.Bone; sign: number }> = []
   const fingers: THREE.Bone[] = []
+  const thumbs: Array<{ bone: THREE.Bone; sign: number }> = []
   const upperLegs: Array<{ bone: THREE.Bone; sign: number }> = []
   for (const side of ['l', 'r'] as const) {
     const sideName = side === 'l' ? 'left' : 'right'
@@ -87,6 +90,8 @@ function relaxPose(obj: THREE.Object3D) {
     upperArms.push({ bone: upper, sign: outward })
     forearms.push({ bone: lower, sign })
     if (hand) hands.push({ bone: hand, sign })
+    const thumb = find(new RegExp(sideName + 'handthumb1'))
+    if (thumb) thumbs.push({ bone: thumb, sign })
     for (const fingerName of ['index', 'middle', 'ring', 'pinky']) {
       const finger = find(new RegExp(sideName + 'hand' + fingerName + '1'))
       if (finger) fingers.push(finger)
@@ -95,11 +100,11 @@ function relaxPose(obj: THREE.Object3D) {
     const upperLeg = find(new RegExp('(?:' + sideName + 'upleg|upleg' + side + '|thigh' + side + ')'))
     if (upperLeg) upperLegs.push({ bone: upperLeg, sign })
   }
-  const spineBones = bones.filter(bone => /(?:spine1|spine2|spine_01|spine_02)/.test(boneKey(bone)))
+  const spineBones = bones.filter(bone => /spine/.test(boneKey(bone)) && !/spine3|spine03/.test(boneKey(bone)))
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
   const framePoses: PoseBone[] = []
-  const addPose = (bone: THREE.Bone | undefined, axis: THREE.Vector3, angle = 0, breath = 0) => {
+  const addPose = (bone: THREE.Bone | undefined, axis: THREE.Vector3, angle = 0, breath = 0, secondaryAxis?: THREE.Vector3, secondaryAngle = 0) => {
     if (!bone) return
     const restQuaternion = restQuaternions.get(bone)
     if (!restQuaternion) return
@@ -110,15 +115,18 @@ function relaxPose(obj: THREE.Object3D) {
       axis,
       angle,
       breath,
+      secondaryAxis,
+      secondaryAngle,
     })
   }
-  shoulders.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.05, sign * 0.012))
-  upperArms.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.09))
+  shoulders.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.05, sign * 0.012, new THREE.Vector3(1, 0, 0), -0.035))
+  upperArms.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.04))
   forearms.forEach(({ bone }) => addPose(bone, new THREE.Vector3(1, 0, 0), 0.17))
-  hands.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 1, 0), sign * 0.42))
-  fingers.forEach(bone => addPose(bone, new THREE.Vector3(1, 0, 0), 0.2))
+  hands.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 1, 0), -sign * 0.12))
+  thumbs.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(1, 0, 0), sign * 0.14))
+  fingers.forEach(bone => addPose(bone, new THREE.Vector3(1, 0, 0), 0.3))
   upperLegs.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.08))
-  spineBones.forEach((bone, index) => addPose(bone, new THREE.Vector3(1, 0, 0), 0, 0.012 + index * 0.003))
+  spineBones.forEach(bone => addPose(bone, new THREE.Vector3(1, 0, 0), -0.02, 0.027 / Math.max(spineBones.length, 1)))
   return { posed, poseBones: framePoses, head, neck }
 }
 
@@ -224,6 +232,10 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       const angle = pose.angle + pose.breath * breath
       if (angle !== 0) {
         normalized.poseRotation.setFromAxisAngle(pose.axis, angle)
+        pose.bone.quaternion.multiply(normalized.poseRotation)
+      }
+      if (pose.secondaryAxis && pose.secondaryAngle !== 0) {
+        normalized.poseRotation.setFromAxisAngle(pose.secondaryAxis, pose.secondaryAngle)
         pose.bone.quaternion.multiply(normalized.poseRotation)
       }
       pose.bone.updateMatrixWorld(true)
