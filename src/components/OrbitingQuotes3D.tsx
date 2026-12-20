@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
+import { Text } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import '../styles/quotes.css'
@@ -16,117 +17,104 @@ export const HERO_QUOTES = [
 ]
 
 type QuoteRefs = React.RefObject<(HTMLDivElement | null)[]>
+type QuoteLabel = THREE.Mesh & { material: THREE.Material & { opacity: number } }
 
-export function QuoteOverlay({ nodes, mobileNodes }: { nodes: QuoteRefs; mobileNodes: QuoteRefs }) {
-  return <div className="quote-overlay" aria-label="Spider-Man quotes">
-    {HERO_QUOTES.map((quote, i) => <div key={quote}
-      ref={el => { nodes.current[i] = el }} className={'orbit-quote' + (i === 8 ? ' quote-emphasis' : '')}>
-      <span>{quote}</span>
-    </div>)}
-    <div className="mobile-quotes" aria-hidden="true">
-      {HERO_QUOTES.map((quote, i) => <div key={quote} ref={el => { mobileNodes.current[i] = el }}>{quote}</div>)}
-    </div>
-  </div>
+// Keep an accessible text alternative; the visible text is rendered in WebGL
+// so the scene depth buffer can correctly occlude the rear half of the sphere.
+export function QuoteOverlay(_props: { nodes: QuoteRefs; mobileNodes: QuoteRefs }) {
+  return <ul className="quote-accessibility" aria-label="Spider-Man quotes">
+    {HERO_QUOTES.map(quote => <li key={quote}>{quote}</li>)}
+  </ul>
 }
 
-// Compress only the edges of the projection to keep labels inside the viewport.
-function softBound(value: number, min: number, max: number) {
-  const margin = Math.min(48, Math.max(0, (max - min) * 0.12))
-  if (max <= min) return min
-  if (value < min + margin) return min + margin + margin * Math.tanh((value - min - margin) / margin)
-  if (value > max - margin) return max - margin + margin * Math.tanh((value - max + margin) / margin)
-  return value
+function makeShell() {
+  let seed = 7139
+  const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
+  const points: { position: THREE.Vector3; radius: number }[] = []
+  const minDistance = 0.82
+  let attempts = 0
+  while (points.length < HERO_QUOTES.length && attempts < 3000) {
+    attempts++
+    const theta = random() * Math.PI * 2
+    const phi = Math.PI * (0.1 + random() * 0.75)
+    const candidate = new THREE.Vector3(
+      Math.sin(phi) * Math.cos(theta),
+      Math.cos(phi),
+      Math.sin(phi) * Math.sin(theta),
+    )
+    if (points.some(point => point.position.distanceTo(candidate) < minDistance)) continue
+    points.push({ position: candidate, radius: 2.82 + random() * 0.26 })
+  }
+  return points
 }
 
-export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
+export function OrbitingQuotes3D({ reduced, scroll }: {
   nodes: QuoteRefs
   mobileNodes: QuoteRefs
   reduced: boolean
   scroll: React.RefObject<number>
 }) {
-  const { camera, gl, invalidate } = useThree()
-  const point = useMemo(() => new THREE.Vector3(), [])
-  const shell = useMemo(() => HERO_QUOTES.map((_, i) => {
-    return {
-      baseAngle: i * Math.PI * 2 / HERO_QUOTES.length,
-      radius: 2.7 + (i % 3) * 0.24,
-      tilt: -0.2 + (i % 5) * 0.1,
-      yOffset: Math.sin(i * 2.399) * 0.55,
-      phase: i * 2.399,
-      verticalAmplitude: 0.24 + (i % 3) * 0.04,
-    }
-  }), [])
-  const projected = useMemo(() => HERO_QUOTES.map(() => ({ x: 0, y: 0, z: 0, scale: 1, opacity: 1 })), [])
-  const layout = useRef({ left: 0, top: 0, width: 1, height: 1, viewWidth: 1, viewHeight: 1,
-    sizes: [] as { w: number; h: number }[] })
-  useLayoutEffect(() => {
-    const overlay = nodes.current[0]?.parentElement
-    if (!overlay) return
-    const measure = () => {
-      const bounds = overlay.getBoundingClientRect()
-      const canvas = gl.domElement.getBoundingClientRect()
-      layout.current = {
-        left: canvas.left - bounds.left, top: canvas.top - bounds.top,
-        width: canvas.width, height: canvas.height, viewWidth: bounds.width, viewHeight: bounds.height,
-        sizes: nodes.current.map(node => ({ w: node?.offsetWidth ?? 0, h: node?.offsetHeight ?? 0 })),
-      }
-      invalidate()
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(overlay)
-    observer.observe(gl.domElement)
-    nodes.current.forEach(node => { if (node) observer.observe(node) })
-    let nearStage = window.scrollY < window.innerHeight * 0.4
-    const onScroll = () => {
-      const near = window.scrollY < window.innerHeight * 0.4
-      if (near && !nearStage) measure()
-      nearStage = near
-    }
-    window.addEventListener('resize', measure)
-    window.addEventListener('scroll', onScroll, { passive:true })
-    measure()
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', measure)
-      window.removeEventListener('scroll', onScroll)
-    }
-  }, [gl, invalidate, nodes])
+  const { camera } = useThree()
+  const orbit = useRef<THREE.Group>(null)
+  const labels = useRef<(QuoteLabel | null)[]>([])
+  const shell = useMemo(makeShell, [])
+  const materials = useMemo(() => HERO_QUOTES.map((_, i) => new THREE.MeshBasicMaterial({
+    color: i === 8 ? '#F5F8FC' : '#D6E5EF', transparent: true, opacity: 0.72,
+    depthTest: true, depthWrite: false, toneMapped: false,
+  })), [])
+  const parentWorld = useMemo(() => new THREE.Quaternion(), [])
+  const cameraLocal = useMemo(() => new THREE.Quaternion(), [])
+  useEffect(() => () => materials.forEach(material => material.dispose()), [materials])
 
   useFrame(({ clock }) => {
-    const l = layout.current
-    const elapsed = reduced ? 0 : clock.elapsedTime
-    const orbitSpeed = 0.12
+    if (!orbit.current) return
+    orbit.current.rotation.y = reduced ? 0 : clock.elapsedTime * 0.105
+    orbit.current.rotation.z = 0.12
+
     const phaseFade = THREE.MathUtils.clamp((scroll.current - 0.24) / 0.12, 0, 1)
-    const fade = 1 - phaseFade * phaseFade * (3 - 2 * phaseFade)
+    const stageOpacity = 1 - phaseFade * phaseFade * (3 - 2 * phaseFade)
+    orbit.current.updateWorldMatrix(true, false)
+    orbit.current.getWorldQuaternion(parentWorld)
+    cameraLocal.copy(parentWorld).invert().multiply(camera.quaternion)
+
     for (let i = 0; i < shell.length; i++) {
-      const orbit = shell[i], q = projected[i], size = l.sizes[i]
-      if (!size) continue
-      const theta = orbit.baseAngle + elapsed * orbitSpeed
-      const x = orbit.radius * Math.cos(theta) * Math.cos(orbit.tilt)
-      const z = orbit.radius * Math.sin(theta)
-      const y = 1.12 + orbit.yOffset + Math.sin(theta * 0.5 + orbit.phase) * orbit.verticalAmplitude
-      const behind = z < 0
-      const headMinY = 2.42, headMaxY = 3.18
-      const inHeadHeight = y > headMinY && y < headMaxY
-      const inFrontOfFace = z > 0 && Math.abs(x) < 0.45 && inHeadHeight
-      const acrossFace = 1 - THREE.MathUtils.smoothstep(Math.abs(x), 0.2, 0.45)
-      const enteringHead = THREE.MathUtils.smoothstep(y, headMinY, headMinY + 0.14)
-        * (1 - THREE.MathUtils.smoothstep(y, headMaxY - 0.14, headMaxY))
-      const faceOpacity = inFrontOfFace ? 1 - acrossFace * enteringHead : 1
-      q.scale = behind ? 0.88 : 1
-      q.opacity = (behind ? 0.64 : 1) * faceOpacity * fade
-      q.z = z
-      point.set(x, y, z).project(camera)
-      const halfW = size.w * q.scale / 2, halfH = size.h * q.scale / 2
-      q.x = softBound(l.left + (point.x + 1) * l.width / 2, halfW + 8, l.viewWidth - halfW - 8)
-      q.y = softBound(l.top + (1 - point.y) * l.height / 2, halfH + 46, l.viewHeight - halfH - 12)
-    }
-    for (let i = 0; i < projected.length; i++) {
-      const node = nodes.current[i], q = projected[i], size = l.sizes[i]
-      if (!node || !size) continue
-      node.style.transform = 'translate3d(' + (q.x - size.w / 2) + 'px,' + (q.y - size.h / 2) + 'px,0) scale(' + q.scale + ')'
-      node.style.opacity = String(q.opacity)
+      const label = labels.current[i]
+      if (!label) continue
+      const { position, radius } = shell[i]
+      const x = position.x * radius
+      const y = position.y * 2.05
+      const z = position.z * radius * 0.88
+      const inFront = z > 0
+      const absY = Math.abs(y + 1.15)
+      const clearance = absY > 1.35 ? 0.58 : absY > 0.55 ? 0.86 : 0.68
+      const horizontalDistance = Math.abs(x)
+      const bodyFade = inFront
+        ? THREE.MathUtils.smoothstep(horizontalDistance, clearance, clearance + 0.42)
+        : 1
+      const opacity = (inFront ? 1 : 0.72) * bodyFade * stageOpacity
+      label.quaternion.copy(cameraLocal)
+      const material = label.material as THREE.Material & { opacity: number }
+      material.opacity = opacity
+      label.scale.setScalar(inFront ? 1 : 0.9)
     }
   })
-  return null
+
+  return <group ref={orbit} position={[0, 1.15, 0]}>
+    {shell.map(({ position, radius }, i) => <Text
+      key={HERO_QUOTES[i]}
+      ref={node => { labels.current[i] = node as QuoteLabel | null }}
+      position={[position.x * radius, position.y * 2.05, position.z * radius * 0.88]}
+      fontSize={0.17}
+      maxWidth={1.85}
+      lineHeight={1.18}
+      textAlign="center"
+      anchorX="center"
+      anchorY="middle"
+      outlineWidth={0.003}
+      outlineColor="#4ECDC4"
+      material={materials[i]}
+    >
+      {HERO_QUOTES[i]}
+    </Text>)}
+  </group>
 }
