@@ -8,17 +8,19 @@
 .stage-targeting{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none}
 .stage-target-reticle{position:absolute;left:0;top:0;width:42px;height:42px;opacity:0;will-change:transform;transition:opacity .18s ease}
 .stage-target-reticle .target-ring{position:absolute;inset:4px;border:1px solid rgba(102,220,224,.86);border-radius:50%;box-shadow:0 0 12px rgba(78,205,196,.22)}
-.stage-target-reticle .target-ring:after{content:'';position:absolute;inset:7px;border:1px dashed rgba(229,169,60,.65);border-radius:50%;animation:target-orbit 8s linear infinite}
+.stage-target-reticle .target-ring:after{content:'';position:absolute;inset:7px;border:1px solid rgba(229,169,60,.65);border-radius:50%;animation:target-orbit 8s linear infinite}
 .stage-target-reticle .target-cross{position:absolute;display:block;background:rgba(218,237,244,.8)}
 .stage-target-reticle .target-cross-x{width:54px;height:1px;left:-6px;top:20px}
 .stage-target-reticle .target-cross-y{height:54px;width:1px;top:-6px;left:20px}
 .stage-target-reticle b{position:absolute;width:4px;height:4px;left:19px;top:19px;border-radius:50%;background:#e5a93c;box-shadow:0 0 7px rgba(229,169,60,.8)}
-.stage-target-reticle small{position:absolute;left:28px;top:27px;white-space:nowrap;color:#9bc6cf;font:8px var(--font-mono);letter-spacing:.08em}
 .web-shot-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.web-shot-svg path{fill:none;stroke:#c4f5f1;stroke-width:1.7;stroke-dasharray:9 6;stroke-dashoffset:70;opacity:0;vector-effect:non-scaling-stroke}
-.web-shot-active .web-shot-svg path{animation:web-strand-snap .9s ease-out both}
+.web-shot-svg path{fill:none;stroke:#c4f5f1;stroke-width:1.7;stroke-linecap:round;opacity:0;vector-effect:non-scaling-stroke}
+.web-shot-svg .web-shot-glow{stroke:#4ecdc4;stroke-width:5;opacity:0}
+.web-shot-active .web-shot-svg path:not(.web-shot-glow){animation:web-strand-snap .9s ease-out both}
+.web-shot-active .web-shot-svg .web-shot-glow{animation:web-strand-glow .9s ease-out both}
 @keyframes target-orbit{to{transform:rotate(360deg)}}
-@keyframes web-strand-snap{0%{opacity:0;stroke-dashoffset:90}12%{opacity:.95}70%{opacity:.7}100%{opacity:0;stroke-dashoffset:0}}
+@keyframes web-strand-snap{0%{opacity:0;stroke-width:0.5}12%{opacity:.95;stroke-width:2.3}70%{opacity:.7;stroke-width:1.5}100%{opacity:0;stroke-width:.65}}
+@keyframes web-strand-glow{0%{opacity:0;stroke-width:1}12%{opacity:.42;stroke-width:7}70%{opacity:.22;stroke-width:4}100%{opacity:0;stroke-width:1.4}}
 .spatial-deck .archive-lower-deck{
  position:relative;z-index:2;display:block;background:transparent;border:0;
  padding:3rem clamp(24px,3.5vw,72px) 6rem;pointer-events:none

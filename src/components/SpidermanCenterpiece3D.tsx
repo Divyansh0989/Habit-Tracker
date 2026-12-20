@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
+import { OrbitControls, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { AudioMemoryDeck } from './AudioMemoryDeck'
@@ -13,7 +13,7 @@ import { getCommandScrollProgress } from '../animation/commandScroll'
 import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
 import { StageTargeting } from './StageTargeting'
 
-// Zero keeps the normalized hero square to the camera; tracking is applied to the head and neck.
+// The clean static mesh tracks the cursor from its foot-centered wrapper pivot.
 const MODEL_Y_ROTATION = 0
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.75
@@ -34,27 +34,8 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
-type BreathingBone = {
-  bone: THREE.Bone
-  restQuaternion: THREE.Quaternion
-}
-
-function inspectRig(obj: THREE.Object3D) {
-  const bones: THREE.Bone[] = []
-  obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
-  const boneKey = (bone: THREE.Bone) => bone.name.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const find = (pattern: RegExp) => bones.find(b => pattern.test(boneKey(b)) && !/twist|deform|base/i.test(b.name))
-  const spineBones = bones.filter(bone => /spine/.test(boneKey(bone)) && !/spine3|spine03/.test(boneKey(bone)))
-  const head = find(/head|mixamorighead|bip01.*head|cranium/i)
-  const neck = find(/neck|mixamorigneck/i)
-  const feet = bones.filter(bone => /(?:leftfoot|rightfoot|footl|footr)/.test(boneKey(bone)))
-  const breathingBones: BreathingBone[] = spineBones.map(bone => ({ bone, restQuaternion: bone.quaternion.clone() }))
-  return { hasBones: bones.length > 0, breathingBones, head, neck, feet }
-}
-
-function Model({ reduced, pointer, reaction, onSelect, hovered }: {
+function Model({ reduced, reaction, onSelect, hovered }: {
   reduced: boolean
-  pointer: React.RefObject<{ x: number; y: number }>
   reaction: React.RefObject<number>
   onSelect: () => void
   hovered: React.RefObject<boolean>
@@ -63,8 +44,6 @@ function Model({ reduced, pointer, reaction, onSelect, hovered }: {
   const gl = useThree(s => s.gl)
   const group = useRef<THREE.Group>(null)
   const anchor = useRef<THREE.Group>(null)
-  const smoothPointer = useRef({ x: 0, y: 0 })
-  const { actions, names } = useAnimations(gltf.animations, group)
   const normalized = useMemo(() => {
     const obj = clone(gltf.scene)
     const lifted = new Map<THREE.Material, THREE.Material>()
@@ -106,32 +85,11 @@ function Model({ reduced, pointer, reaction, onSelect, hovered }: {
       }
     })
     obj.updateMatrixWorld(true)
-    const rig = inspectRig(obj)
     const sourceBox = new THREE.Box3().setFromObject(obj)
     const sourceSize = sourceBox.getSize(new THREE.Vector3())
-    // Three.js is Y-up. Blender files that still arrive Z-up need a coordinate conversion;
-    // clean Y-up exports keep the neutral model transform.
-    if (sourceSize.z > sourceSize.y * 1.25) {
-      const headHeight = rig.head?.getWorldPosition(new THREE.Vector3()).z ?? sourceBox.max.z
-      const footHeight = rig.feet.length
-        ? rig.feet.reduce((total, bone) => total + bone.getWorldPosition(new THREE.Vector3()).z, 0) / rig.feet.length
-        : sourceBox.min.z
-      const axisCorrection = new THREE.Matrix4().makeRotationX(headHeight < footHeight ? Math.PI / 2 : -Math.PI / 2)
-      for (const child of obj.children) child.applyMatrix4(axisCorrection)
-      obj.updateMatrixWorld(true)
-    }
-    if (!rig.hasBones) console.info('Model has no skeletal rig; using root-level idle tracking.')
-    const box = new THREE.Box3().setFromObject(obj)
-    const size = box.getSize(new THREE.Vector3())
-    const center = box.getCenter(new THREE.Vector3())
-    const tracking = [rig.head, rig.neck].filter((bone): bone is THREE.Bone => !!bone).map(bone => {
-      const parent = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion()
-      return { bone, rest: bone.quaternion.clone(), parent, inverse: parent.clone().invert(), target: new THREE.Quaternion() }
-    })
-    return { obj, rig, breathRotation: new THREE.Quaternion(), breathAxis: new THREE.Vector3(1, 0, 0), turn: new THREE.Quaternion(),
-      tracking,
-      turnEuler: new THREE.Euler(),
-      scale: size.y > 0 ? HERO_HEIGHT / size.y : 1, offset: [-center.x, -box.min.y, -center.z] as [number, number, number] }
+    const center = sourceBox.getCenter(new THREE.Vector3())
+    return { obj, scale: sourceSize.y > 0 ? HERO_HEIGHT / sourceSize.y : 1,
+      offset: [-center.x, -sourceBox.min.y, -center.z] as [number, number, number] }
   }, [gltf.scene, gl])
   useEffect(() => {
     window.dispatchEvent(new Event('chronos:stage-ready'))
@@ -144,46 +102,15 @@ function Model({ reduced, pointer, reaction, onSelect, hovered }: {
       }
     })
   }, [normalized])
-  useEffect(() => {
-    if (reduced || !names.length) return
-    const action = actions[names[0]]
-    action?.reset().play()
-    return () => { action?.stop() }
-  }, [actions, names, reduced])
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, pointer: canvasPointer }, delta) => {
     if (!group.current) return
-    const smooth = smoothPointer.current
-    smooth.x = pointer.current.x
-    smooth.y = pointer.current.y
-    const hasTracking = normalized.tracking.length > 0
     const blend = reduced ? 1 : 1 - Math.exp(-12 * delta)
-    const targetYaw = !reduced && !hasTracking ? smooth.x * 0.22 : 0
-    const targetPitch = !reduced && !hasTracking ? -smooth.y * 0.08 : 0
+    const targetYaw = reduced ? 0 : THREE.MathUtils.clamp(canvasPointer.x, -1, 1) * 0.24
+    const targetPitch = reduced ? 0 : -THREE.MathUtils.clamp(canvasPointer.y, -1, 1) * 0.07
     group.current.rotation.y = THREE.MathUtils.lerp(group.current.rotation.y, MODEL_Y_ROTATION + targetYaw, blend)
     group.current.rotation.x = THREE.MathUtils.lerp(group.current.rotation.x, targetPitch, blend)
-    const { head } = normalized.rig
-    const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.015
-    if (!hasTracking) group.current.scale.setScalar(1 + breath * 0.12)
-    for (const pose of normalized.rig.breathingBones) {
-      normalized.breathRotation.setFromAxisAngle(normalized.breathAxis, breath / Math.max(normalized.rig.breathingBones.length, 1))
-      pose.bone.quaternion.copy(pose.restQuaternion).multiply(normalized.breathRotation)
-      pose.bone.updateMatrixWorld(true)
-    }
-    if (hasTracking) {
-      const elapsed = performance.now() - reaction.current
-      const nod = !reduced && elapsed < 650 ? Math.sin(elapsed / 650 * Math.PI) * 0.12 : 0
-      for (const track of normalized.tracking) {
-        const isHead = track.bone === head
-        const pitch = isHead ? 0.32 : 0.16
-        const yaw = isHead ? 0.68 : 0.32
-        normalized.turnEuler.set(nod + (reduced ? 0 : -smooth.y * pitch), reduced ? 0 : smooth.x * yaw, 0)
-        normalized.turn.setFromEuler(normalized.turnEuler)
-        track.bone.parent?.getWorldQuaternion(track.parent)
-        track.inverse.copy(track.parent).invert()
-        track.target.copy(track.inverse).multiply(normalized.turn).multiply(track.parent).multiply(track.rest)
-        track.bone.quaternion.slerp(track.target, reduced ? 1 : 1 - Math.exp(-14 * delta))
-      }
-    }
+    const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.0018
+    group.current.scale.setScalar(1 + breath)
   })
   return <group ref={anchor} position={[0, -1.5, 0]}><group ref={group}>
     <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
@@ -494,7 +421,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
         <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} reaction={reaction} />
         <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={true} />
         <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} scrollCurrent={scrollCurrent} hovered={hovered} />
-        <Suspense fallback={null}><Model reduced={reduced} pointer={pointer} reaction={reaction} onSelect={pulse} hovered={hovered} /></Suspense>
+        <Suspense fallback={null}><Model reduced={reduced} reaction={reaction} onSelect={pulse} hovered={hovered} /></Suspense>
       </Canvas>
     </StageBoundary>
     </div>
