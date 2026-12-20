@@ -54,17 +54,19 @@ function relaxPose(obj: THREE.Object3D) {
   const matchedBones: string[] = []
   for (const side of ['l', 'r'] as const) {
     const sideName = side === 'l' ? 'left' : 'right'
+    const shoulder = find(new RegExp('^(shoulder_' + side + '|mixamorig:' + sideName + 'shoulder)', 'i'))
     const upper = find(new RegExp('^(upperarm_' + side + '|' + side + 'upperarm|' + sideName + 'upperarm|shoulder_' + side + '|bip.*upperarm_' + side + '|mixamorig:' + sideName + 'arm)', 'i'))
     const lower = find(new RegExp('^(lowerarm_' + side + '|forearm_' + side + '|' + side + 'forearm|' + sideName + 'forearm|bip.*forearm_' + side + '|mixamorig:' + sideName + 'forearm)', 'i'))
     const hand = find(new RegExp('^(hand_' + side + '|mixamorig:' + sideName + 'hand)', 'i'))
     if (!upper || !lower) continue
-    matchedBones.push(upper.name, lower.name, ...(hand ? [hand.name] : []))
+    matchedBones.push(...(shoulder ? [shoulder.name] : []), upper.name, lower.name, ...(hand ? [hand.name] : []))
     obj.updateMatrixWorld(true)
     const a = upper.getWorldPosition(new THREE.Vector3())
     const b = lower.getWorldPosition(new THREE.Vector3())
     const sign = Math.sign(b.x - a.x) || (side === 'l' ? 1 : -1)
-    moveToward(upper, lower, new THREE.Vector3(sign * 0.05, -1, 0.04))
-    moveToward(lower, hand, new THREE.Vector3(sign * 0.02, -1, side === 'l' ? 0.18 : 0.14))
+    if (shoulder) moveToward(shoulder, upper, new THREE.Vector3(sign * 0.24, -0.97, 0.02))
+    moveToward(upper, lower, new THREE.Vector3(sign * 0.08, -1, 0.02))
+    moveToward(lower, hand, new THREE.Vector3(sign * 0.16, -1, side === 'l' ? 0.16 : 0.12))
     posed = true
   }
   if (matchedBones.length) console.info('Spider-Man relaxed arm bones:', matchedBones.join(', '))
@@ -89,6 +91,14 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   const smoothPointer = useRef({ x: 0, y: 0 })
   const { actions, names } = useAnimations(gltf.animations, group)
   const normalized = useMemo(() => {
+    const sourceBones: string[] = []
+    const sourceSkins: string[] = []
+    gltf.scene.traverse(node => {
+      if (node instanceof THREE.Bone) sourceBones.push(node.name)
+      if (node instanceof THREE.SkinnedMesh) sourceSkins.push(`${node.name} [${node.skeleton.bones.length} bones]`)
+    })
+    console.info('[SPIDERMAN BONES]', sourceBones)
+    console.info('[SPIDERMAN SKINNED MESHES]', sourceSkins)
     const obj = clone(gltf.scene)
     const lifted = new Map<THREE.Material, THREE.Material>()
     const liftMaterial = (original: THREE.Material) => {
