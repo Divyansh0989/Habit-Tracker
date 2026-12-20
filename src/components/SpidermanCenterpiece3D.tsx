@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import { AudioMemoryDeck } from './AudioMemoryDeck'
 import { MusicOrbitMotion } from './OrbitingMusicSphere3D'
 import '../styles/spatial-corridor.css'
@@ -35,8 +35,10 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
 }
 
 function relaxPose(obj: THREE.Object3D) {
-  const bones: THREE.Bone[] = []
-  obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
+  let skin: THREE.SkinnedMesh | undefined
+  obj.traverse(node => { if (!skin && node instanceof THREE.SkinnedMesh) skin = node })
+  const bones: THREE.Bone[] = skin?.skeleton.bones ?? []
+  if (!bones.length) obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
   const find = (pattern: RegExp) => bones.find(b => pattern.test(b.name) && !/twist|deform|base/i.test(b.name))
   const leftArm = find(/^mixamorig:leftarm(?:_|$)/i) || find(/^(?:leftarm|upperarm_l|l_upperarm|bip.*upperarm_l)$/i)
   const rightArm = find(/^mixamorig:rightarm(?:_|$)/i) || find(/^(?:rightarm|upperarm_r|r_upperarm|bip.*upperarm_r)$/i)
@@ -45,7 +47,7 @@ function relaxPose(obj: THREE.Object3D) {
   const spine = find(/^spine_03/i)
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
-  return { leftArm, rightArm, leftForearm, rightForearm,
+  return { skin, leftArm, rightArm, leftForearm, rightForearm,
     spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
 }
 
@@ -73,7 +75,8 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     })
     console.info('[SPIDERMAN BONES]', sourceBones)
     console.info('[SPIDERMAN SKINNED MESHES]', sourceSkins)
-    const obj = clone(gltf.scene)
+    console.info('[SPIDERMAN ANIMATION CLIPS]', gltf.animations.map(animation => animation.name))
+    const obj = SkeletonUtils.clone(gltf.scene)
     const lifted = new Map<THREE.Material, THREE.Material>()
     const liftMaterial = (original: THREE.Material) => {
       const existing = lifted.get(original)
@@ -140,8 +143,10 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler() }
   }, [gltf.scene, gl])
   useEffect(() => {
-    const { leftArm, rightArm, leftForearm, rightForearm } = normalized.rig
+    const { skin, leftArm, rightArm, leftForearm, rightForearm } = normalized.rig
     if (!leftArm || !rightArm) return
+    const boundLeftArm = skin?.skeleton.bones.find(bone => bone.name === 'mixamorig:LeftArm_09')
+    console.info('[SPIDERMAN LEFT ARM BIND CHECK]', boundLeftArm === leftArm)
     const logBone = (bone: THREE.Bone | undefined) => bone && ({
       name: bone.name,
       rotation: bone.rotation.toArray(),
@@ -164,7 +169,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       bone.updateMatrixWorld(true)
     }
     normalized.obj.updateMatrixWorld(true)
-    const dropAngle = 0.72
+    const dropAngle = 0.78
     const worldZ = new THREE.Vector3(0, 0, 1)
     const leftDirection = leftForearm
       ? leftForearm.getWorldPosition(new THREE.Vector3()).sub(leftArm.getWorldPosition(new THREE.Vector3()))
@@ -175,7 +180,15 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     // Opposite Z signs lower the left and right arms toward -Y from their mirrored A-pose directions.
     applyWorldRotation(leftArm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(leftDirection.x || -1) * dropAngle))
     applyWorldRotation(rightArm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(rightDirection.x || 1) * dropAngle))
-    normalized.obj.traverse(node => { if (node instanceof THREE.SkinnedMesh) node.skeleton.update() })
+    const leftForearmDirection = leftForearm
+      ? leftForearm.getWorldPosition(new THREE.Vector3()).sub(leftArm.getWorldPosition(new THREE.Vector3()))
+      : new THREE.Vector3(-1, 0, 0)
+    const rightForearmDirection = rightForearm
+      ? rightForearm.getWorldPosition(new THREE.Vector3()).sub(rightArm.getWorldPosition(new THREE.Vector3()))
+      : new THREE.Vector3(1, 0, 0)
+    if (leftForearm) applyWorldRotation(leftForearm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(leftForearmDirection.x || -1) * 0.18))
+    if (rightForearm) applyWorldRotation(rightForearm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(rightForearmDirection.x || 1) * 0.18))
+    skin?.skeleton.update()
     console.info('[SPIDERMAN ARM POSE APPLIED]', { leftArm: leftArm.name, rightArm: rightArm.name, dropAngle })
   }, [normalized])
   useEffect(() => {
