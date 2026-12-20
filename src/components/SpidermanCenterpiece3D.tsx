@@ -9,7 +9,7 @@ import { HabitBand } from './HabitBand'
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
 const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
-const HERO_HEIGHT = 4.0
+const HERO_HEIGHT = 4.75
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -176,12 +176,12 @@ function CameraFit({ scrollCurrent, focusRunning, reduced }: { scrollCurrent: Re
   const previousProgress = useRef(0)
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
-    let distance = 4.9
+    let distance = 5.1
     const sample = new THREE.Vector3()
     const tilt = -Math.PI * 0.42
     for (; distance < 20; distance += 0.1) {
-      camera.position.set(0, 1.35, distance)
-      camera.lookAt(0, 0.65, 0)
+      camera.position.set(0, 1.45, distance)
+      camera.lookAt(0, 0.72, 0)
       camera.updateMatrixWorld()
       let fits = true
       for (let i = 0; i < 64; i++) {
@@ -190,17 +190,17 @@ function CameraFit({ scrollCurrent, focusRunning, reduced }: { scrollCurrent: Re
         sample.set(2.3 * Math.cos(a), -1.33 + y * Math.cos(tilt), y * Math.sin(tilt)).project(camera)
         if (Math.abs(sample.x) > 0.93 || Math.abs(sample.y) > 0.93) { fits = false; break }
       }
-      sample.set(0, 2.9, 0).project(camera)
+      sample.set(0, -1.33 + HERO_HEIGHT, 0).project(camera)
       if (fits && sample.y < 0.9) break
     }
-    controls.current?.target.set(0, 0.65, 0)
+    controls.current?.target.set(0, 0.72, 0)
     previousProgress.current = 0
     controls.current?.update()
     invalidate()
   }, [camera, size.width, size.height, invalidate])
   useFrame((_, delta) => {
     if (camera instanceof THREE.PerspectiveCamera) {
-      const target = focusRunning ? 36.5 : 38
+      const target = focusRunning ? 36 : 37
       const fov = reduced ? target : THREE.MathUtils.damp(camera.fov, target, 3, delta)
       if (Math.abs(camera.fov - fov) > 0.0001) {
         camera.fov = fov
@@ -216,7 +216,7 @@ function CameraFit({ scrollCurrent, focusRunning, reduced }: { scrollCurrent: Re
     camera.position.z += change * 1.9
     orbit.update()
   })
-  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.65, 0]}
+  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.72, 0]}
     maxPolarAngle={Math.PI * 0.56} minPolarAngle={Math.PI * 0.24}
     maxAzimuthAngle={0.6} minAzimuthAngle={-0.6} enableDamping dampingFactor={0.06} />
 }
@@ -488,7 +488,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
   return <div className="spiderman-stage" ref={stage}>
     <div className="stage-canvas-wrap" ref={wrapper}>
     <StageBoundary fallback={fallback}>
-      <Canvas camera={{ position: [0, 1.35, 4.9], fov: 38 }} dpr={quality}
+      <Canvas camera={{ position: [0, 1.45, 5.1], fov: 37 }} dpr={quality}
         frameloop={reduced || paused ? 'demand' : 'always'} gl={{ antialias: false, alpha: true, powerPreference: 'high-performance', stencil: false }}
         fallback={fallback}>
         {!reduced && !paused && !minimal && <QualityMonitor onDecline={lowerQuality} />}

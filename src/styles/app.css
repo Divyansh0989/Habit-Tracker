@@ -1,7 +1,7 @@
 @import "tailwindcss";
 :root{
-  --font-display:'Michroma','Space Grotesk',sans-serif;
-  --font-ui:'Geist','Space Grotesk','Inter',sans-serif;
+  --font-display:'Space Grotesk',sans-serif;
+  --font-ui:'IBM Plex Sans','Inter',sans-serif;
   --font-mono:'JetBrains Mono',monospace;
   --font-body:var(--font-ui);
   --font-data:var(--font-mono);
@@ -510,3 +510,81 @@ h2,h3,h4,.panel-head h2,.panel-head h3,.module-list strong,.entry-body,
 .archive-lower-deck td:nth-child(5){font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .chip-schedule .chip-main strong{font-family:var(--font-ui);font-weight:600}
 .module-wordmark,.deck-scene .spiderman-stage:before{font-weight:400}
+
+
+/* Shared aerospace type and Command Centre instrumentation */
+:root{font-family:var(--font-ui);font-variant-numeric:normal}
+h1,.module-wordmark,.deck-scene .spiderman-stage:before{
+  font-family:var(--font-display);font-weight:700;letter-spacing:-.04em
+}
+.module-wordmark{font-weight:700}
+.deck-scene .spiderman-stage{
+  background:radial-gradient(ellipse 58% 54% at 50% 43%,#17252d 0%,#0d161e 32%,#080c12 62%,#020305 100%)
+}
+.deck-scene .spiderman-stage:after{
+  content:'';position:absolute;z-index:0;pointer-events:none;
+  width:110%;height:57%;left:-5%;bottom:-8%;
+  background:
+    repeating-radial-gradient(ellipse at center,transparent 0 23px,rgba(78,205,196,.12) 24px 25px,transparent 26px 39px),
+    repeating-conic-gradient(from 0deg at center,rgba(78,205,196,.12) 0deg .35deg,transparent .5deg 15deg);
+  opacity:.5;transform:perspective(480px) rotateX(57deg);
+  mask-image:radial-gradient(ellipse at center,black 5%,transparent 72%)
+}
+.stage-calibration{position:absolute;inset:0;z-index:1;pointer-events:none}
+.calibration-rail{
+  position:absolute;top:17%;bottom:15%;width:1px;background:rgba(78,205,196,.28);
+  opacity:.8;display:flex;flex-direction:column;justify-content:space-between
+}
+.calibration-rail.left{left:18px}
+.calibration-rail.right{right:18px}
+.calibration-rail:before{
+  content:'';position:absolute;inset:0;width:5px;
+  background:repeating-linear-gradient(to bottom,rgba(78,205,196,.3) 0 1px,transparent 1px 8px)
+}
+.calibration-rail.right:before{left:-4px}
+.calibration-rail span,.stage-status{
+  font:400 9px var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:.06em;color:#81959e
+}
+.calibration-rail span{position:absolute;left:8px;transform:translateY(-50%)}
+.calibration-rail.right span{left:auto;right:8px}
+.calibration-rail span:nth-child(1){top:0}
+.calibration-rail span:nth-child(2){top:25%}
+.calibration-rail span:nth-child(3){top:50%}
+.calibration-rail span:nth-child(4){top:75%}
+.calibration-rail span:nth-child(5){top:100%}
+.calibration-indicator{
+  position:absolute;left:-2px;top:calc(var(--rail-progress,0)*100%);
+  width:5px;height:5px;border-radius:50%;background:var(--cyan);box-shadow:0 0 7px var(--cyan)
+}
+.stage-status{position:absolute;z-index:2;opacity:.75}
+.stage-status-sector{top:62px;left:clamp(48px,4.5vw,76px)}
+.stage-status-sync{right:clamp(48px,4.5vw,76px);bottom:28px}
+.stage-status-sync i{
+  display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--cyan);
+  box-shadow:0 0 6px rgba(78,205,196,.5);margin-right:4px
+}
+@media(min-width:768px){
+  .telemetry-chip{width:clamp(190px,19.5vw,260px);max-width:none;padding:16px 18px}
+  .telemetry-chip.left{left:clamp(48px,4.5vw,76px)}
+  .telemetry-chip.right{right:clamp(48px,4.5vw,76px)}
+  .chip-main{gap:7px}
+  .chip-main small{font:500 12px var(--font-ui)}
+  .chip-main strong{font:600 clamp(22px,2.25vw,32px)/1.12 var(--font-mono);font-variant-numeric:tabular-nums}
+  .chip-schedule .chip-main strong{font-family:var(--font-ui)}
+  .chip-timer-toggle{height:38px;padding:0 16px;font:600 13px var(--font-ui)}
+  .chip-sub,.chip-main>small:last-child{font:400 11px var(--font-mono)}
+  .deck-dock{padding:10px 22px;gap:6px}
+  .deck-dock span{font:500 13px var(--font-mono);padding:0 3px}
+  .deck-dock button{height:38px;padding:0 16px;font:600 13px var(--font-ui)}
+}
+@media(max-width:767px){
+  .stage-calibration,.deck-scene .spiderman-stage:after{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .calibration-indicator{top:0}
+}
+
+
+@media(min-width:768px){
+  .deck-scene .spiderman-stage>.stage-canvas-wrap:first-child{translate:0 -28px}
+}

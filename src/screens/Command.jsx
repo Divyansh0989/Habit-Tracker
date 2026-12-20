@@ -90,6 +90,14 @@ export function Command({data,update,route,go}) {
   return <div className="spatial-deck" ref={deck}>
     <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
     <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={openHabit} route={route} go={go}/>
+    <div className="stage-calibration" aria-hidden="true">
+      {['left','right'].map(side=><div className={'calibration-rail '+side} key={side}>
+        {[0,25,50,75,100].map(n=><span key={n}>{String(n).padStart(2,'0')}</span>)}
+        <i className="calibration-indicator"/>
+      </div>)}
+      <div className="stage-status stage-status-sector">SECTOR 01 // COMMAND</div>
+      <div className="stage-status stage-status-sync"><i/> LIVE SYNC · LOCAL</div>
+    </div>
     <svg className="deck-tethers" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
       <path d="M155 125 H235 L400 200 M155 285 H245 L390 290 M155 440 H250 L405 385 M845 145 H765 L600 215 M845 420 H760 L610 380"/>
       {[[400,200],[390,290],[405,385],[600,215],[610,380]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r="2.5"/>)}

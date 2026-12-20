@@ -13,6 +13,7 @@ export function useCommandChoreography(root) {
     let context
     const clear = () => {
       context?.revert()
+      element.style.removeProperty('--rail-progress')
       for (const property of ['--wordmark-scale', '--wordmark-opacity']) {
         scene?.style.removeProperty(property)
       }
@@ -26,6 +27,7 @@ export function useCommandChoreography(root) {
         const state = { value: 0 }
         const sync = () => {
           const p = state.value
+          element.style.setProperty('--rail-progress', String(p))
           scene?.style.setProperty('--wordmark-scale', String(1 + 0.08 * p))
           scene?.style.setProperty('--wordmark-opacity', String(1 - 0.85 * p))
         }
