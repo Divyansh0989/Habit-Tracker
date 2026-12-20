@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { AudioMemoryDeck } from './AudioMemoryDeck'
 import { MusicOrbitMotion } from './OrbitingMusicSphere3D'
 import '../styles/spatial-corridor.css'
@@ -17,7 +17,6 @@ const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.65
 const DAIS_TOP_Y = -1.62
-const DAIS_BASE_Y = -1.67
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -35,71 +34,91 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
-function relaxPose(obj: THREE.Object3D) {
-  let skin: THREE.SkinnedMesh | undefined
-  obj.traverse(node => { if (!skin && node instanceof THREE.SkinnedMesh) skin = node })
-  const bones: THREE.Bone[] = skin?.skeleton.bones ?? []
-  if (!bones.length) obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
-  const find = (pattern: RegExp) => bones.find(b => pattern.test(b.name) && !/twist|deform|base/i.test(b.name))
-  // GLTFLoader normalizes the source `mixamorig:LeftArm` names to `mixamorigLeftArm`.
-  const leftArm = find(/^mixamorig:?leftarm(?:_|$)/i) || find(/^(?:leftarm|upperarm_l|l_upperarm|bip.*upperarm_l)$/i)
-  const rightArm = find(/^mixamorig:?rightarm(?:_|$)/i) || find(/^(?:rightarm|upperarm_r|r_upperarm|bip.*upperarm_r)$/i)
-  const leftForearm = find(/^mixamorig:?leftforearm(?:_|$)/i) || find(/^(?:leftforearm|forearm_l|l_forearm)$/i)
-  const rightForearm = find(/^mixamorig:?rightforearm(?:_|$)/i) || find(/^(?:rightforearm|forearm_r|r_forearm)$/i)
-  const leftHand = find(/^mixamorig:?lefthand(?:_|$)/i) || find(/^(?:lefthand|hand_l|l_hand)$/i)
-  const rightHand = find(/^mixamorig:?righthand(?:_|$)/i) || find(/^(?:righthand|hand_r|r_hand)$/i)
-  const spine = find(/^spine_03/i)
-  const head = find(/head|mixamorighead|bip01.*head|cranium/i)
-  const neck = find(/neck|mixamorigneck/i)
-  return { skin, leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand,
-    spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
+type CharacterRig = {
+  skin: THREE.SkinnedMesh
+  leftArm?: THREE.Bone
+  rightArm?: THREE.Bone
+  leftForearm?: THREE.Bone
+  rightForearm?: THREE.Bone
+  leftHand?: THREE.Bone
+  rightHand?: THREE.Bone
+  head?: THREE.Bone
+  neck?: THREE.Bone
+  chest?: THREE.Bone
 }
 
-function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurrent, hovered }: {
+function resolveRig(scene: THREE.Object3D): CharacterRig | null {
+  let skin: THREE.SkinnedMesh | undefined
+  scene.traverse(node => { if (!skin && node instanceof THREE.SkinnedMesh) skin = node })
+  if (!skin) return null
+  const bones = skin.skeleton.bones
+  const find = (name: RegExp) => bones.find(bone => name.test(bone.name))
+  return {
+    skin,
+    leftArm: find(/^mixamorig:?leftarm_09$/i),
+    rightArm: find(/^mixamorig:?rightarm_033$/i),
+    leftForearm: find(/^mixamorig:?leftforearm_010$/i),
+    rightForearm: find(/^mixamorig:?rightforearm_034$/i),
+    leftHand: find(/^mixamorig:?lefthand_011$/i),
+    rightHand: find(/^mixamorig:?righthand_035$/i),
+    head: find(/^mixamorig:?head_06$/i) ?? find(/head/i),
+    neck: find(/^mixamorig:?neck_05$/i) ?? find(/neck/i),
+    chest: find(/^mixamorig:?spine2_04$/i) ?? find(/spine2|chest/i),
+  }
+}
+
+type ArmPose = {
+  skin: THREE.SkinnedMesh
+  left: THREE.Bone
+  right: THREE.Bone
+  leftForearm?: THREE.Bone
+  rightForearm?: THREE.Bone
+  leftRest: THREE.Quaternion
+  rightRest: THREE.Quaternion
+  leftForearmRest?: THREE.Quaternion
+  rightForearmRest?: THREE.Quaternion
+  origin: THREE.Vector3
+  endpoint: THREE.Vector3
+  direction: THREE.Vector3
+  targetDirection: THREE.Vector3
+  worldQ: THREE.Quaternion
+  parentQ: THREE.Quaternion
+  deltaQ: THREE.Quaternion
+  targetQ: THREE.Quaternion
+}
+
+function aimBone(bone: THREE.Bone, child: THREE.Bone, x: number, y: number, pose: ArmPose) {
+  const parent = bone.parent
+  if (!parent) return
+  bone.getWorldPosition(pose.origin)
+  child.getWorldPosition(pose.endpoint)
+  pose.direction.copy(pose.endpoint).sub(pose.origin).normalize()
+  pose.targetDirection.set(x, y, 0.04).normalize()
+  pose.deltaQ.setFromUnitVectors(pose.direction, pose.targetDirection)
+  bone.getWorldQuaternion(pose.worldQ)
+  parent.getWorldQuaternion(pose.parentQ)
+  pose.targetQ.copy(pose.deltaQ).multiply(pose.worldQ)
+  bone.quaternion.copy(pose.parentQ.invert().multiply(pose.targetQ))
+  bone.updateMatrixWorld(true)
+}
+
+function Model({ reduced, focusRunning, pointer, onSelect, scrollCurrent, hovered }: {
   reduced: boolean
   focusRunning: boolean
   pointer: React.RefObject<{ x: number; y: number }>
-  reaction: React.RefObject<number>
   onSelect: () => void
   scrollCurrent: React.RefObject<number>
   hovered: React.RefObject<boolean>
 }) {
   const gltf = useGLTF(MODEL_URL)
   const gl = useThree(s => s.gl)
+  const invalidate = useThree(s => s.invalidate)
   const group = useRef<THREE.Group>(null)
   const smoothPointer = useRef({ x: 0, y: 0 })
-  const armRestPose = useRef<{
-    skin: THREE.SkinnedMesh
-    left: THREE.Bone
-    right: THREE.Bone
-    leftForearm?: THREE.Bone
-    rightForearm?: THREE.Bone
-    leftHand?: THREE.Bone
-    rightHand?: THREE.Bone
-    leftRest: THREE.Quaternion
-    rightRest: THREE.Quaternion
-    leftForearmRest?: THREE.Quaternion
-    rightForearmRest?: THREE.Quaternion
-    origin: THREE.Vector3
-    endpoint: THREE.Vector3
-    direction: THREE.Vector3
-    targetDirection: THREE.Vector3
-    worldQ: THREE.Quaternion
-    parentQ: THREE.Quaternion
-    deltaQ: THREE.Quaternion
-    targetQ: THREE.Quaternion
-  } | null>(null)
+  const armPoseRef = useRef<ArmPose | null>(null)
   const normalized = useMemo(() => {
-    const sourceBones: string[] = []
-    const sourceSkins: string[] = []
-    gltf.scene.traverse(node => {
-      if (node instanceof THREE.Bone) sourceBones.push(node.name)
-      if (node instanceof THREE.SkinnedMesh) sourceSkins.push(`${node.name} [${node.skeleton.bones.length} bones]`)
-    })
-    console.info('[SPIDERMAN BONES]', sourceBones)
-    console.info('[SPIDERMAN SKINNED MESHES]', sourceSkins)
-    console.info('[SPIDERMAN ANIMATION CLIPS]', gltf.animations.map(animation => animation.name))
     const obj = SkeletonUtils.clone(gltf.scene)
+    const rig = resolveRig(obj)
     const lifted = new Map<THREE.Material, THREE.Material>()
     const liftMaterial = (original: THREE.Material) => {
       const existing = lifted.get(original)
@@ -107,9 +126,8 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       const material = original.clone()
       if (material instanceof THREE.MeshStandardMaterial) {
         material.metalness = 0.08
-        material.roughness = THREE.MathUtils.clamp(material.roughness ?? 0.6, 0.55, 0.78)
-        material.envMapIntensity = 1.6
-        material.color.multiplyScalar(1.12)
+        material.roughness = THREE.MathUtils.clamp(material.roughness ?? 0.6, 0.56, 0.76)
+        material.envMapIntensity = 1.45
         material.transparent = false
         material.depthWrite = true
         material.needsUpdate = true
@@ -140,8 +158,6 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
         }
       }
     })
-    const rig = relaxPose(obj)
-    if (!rig.leftArm || !rig.rightArm) console.warn('[SPIDERMAN ARM RIG NOT FOUND]', { left: rig.leftArm?.name, right: rig.rightArm?.name })
     obj.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
@@ -152,46 +168,30 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     const scaledCenter = scaledBox.getCenter(new THREE.Vector3())
     obj.position.x -= scaledCenter.x
     obj.position.z -= scaledCenter.z
-    // The outer group pivots at the dais; place the model's boot plane at its origin.
     obj.position.y -= scaledBox.min.y
     obj.updateMatrixWorld(true)
-    const restSpine = rig.spine?.quaternion.clone()
-    const restHead = rig.head?.quaternion.clone()
-    const tracking = [rig.head, rig.neck].filter((bone): bone is THREE.Bone => !!bone).map(bone => {
-      const parent = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion()
-      return { bone, rest: bone.quaternion.clone(), parent, inverse: parent.clone().invert(), target: new THREE.Quaternion() }
-    })
-    return { obj, rig, restSpine, restHead, breath: new THREE.Quaternion(), turn: new THREE.Quaternion(),
-      tracking,
-      breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler() }
+    return {
+      obj,
+      rig,
+      rest: rig ? [rig.head, rig.neck, rig.chest].map(bone => bone?.quaternion.clone() ?? null) : [],
+      turnEuler: new THREE.Euler(),
+      turn: new THREE.Quaternion(),
+    }
   }, [gltf.scene, gl])
   useEffect(() => {
-    const { skin, leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand } = normalized.rig
-    if (!skin || !leftArm || !rightArm) return
-    const boundLeftArm = skin.skeleton.bones.find(bone => /^mixamorig:?leftarm_09$/i.test(bone.name))
-    console.info('[SPIDERMAN LEFT ARM BIND CHECK]', boundLeftArm === leftArm)
-    const logBone = (bone: THREE.Bone | undefined) => bone && ({
-      name: bone.name,
-      rotation: bone.rotation.toArray(),
-      quaternion: bone.quaternion.toArray(),
-    })
-    console.info('[SPIDERMAN ARM POSE INITIAL]', {
-      leftArm: logBone(leftArm), rightArm: logBone(rightArm),
-      leftForearm: logBone(leftForearm), rightForearm: logBone(rightForearm),
-    })
-    for (const bone of [leftArm, rightArm, leftForearm, rightForearm]) {
-      if (bone) bone.matrixAutoUpdate = true
-    }
-    armRestPose.current = {
-      skin, left: leftArm, right: rightArm,
-      leftForearm, rightForearm, leftHand, rightHand,
+    const rig = normalized.rig
+    if (!rig?.skin || !rig.leftArm || !rig.rightArm) return
+    const { skin, leftArm, rightArm, leftForearm, rightForearm } = rig
+    for (const bone of [leftArm, rightArm, leftForearm, rightForearm]) if (bone) bone.matrixAutoUpdate = true
+    armPoseRef.current = {
+      skin, left: leftArm, right: rightArm, leftForearm, rightForearm,
       leftRest: leftArm.quaternion.clone(), rightRest: rightArm.quaternion.clone(),
       leftForearmRest: leftForearm?.quaternion.clone(), rightForearmRest: rightForearm?.quaternion.clone(),
       origin: new THREE.Vector3(), endpoint: new THREE.Vector3(), direction: new THREE.Vector3(), targetDirection: new THREE.Vector3(),
       worldQ: new THREE.Quaternion(), parentQ: new THREE.Quaternion(), deltaQ: new THREE.Quaternion(), targetQ: new THREE.Quaternion(),
     }
-    console.info('[SPIDERMAN ARM POSE ARMED]', { left: leftArm.name, right: rightArm.name, dropRadians: 1.05 })
-  }, [normalized])
+    invalidate()
+  }, [normalized, invalidate])
   useEffect(() => {
     window.dispatchEvent(new Event('chronos:stage-ready'))
   }, [normalized])
@@ -206,71 +206,52 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   useFrame(({ clock }, delta) => {
     if (!group.current) return
     const smooth = smoothPointer.current
-    smooth.x = pointer.current.x
-    smooth.y = pointer.current.y
-    const hasTracking = normalized.tracking.length > 0
-    const target = reduced || hasTracking ? 0 : smooth.x * 0.38
+    const pointerDamp = reduced ? 1 : 1 - Math.exp(-12 * delta)
+    smooth.x += (pointer.current.x - smooth.x) * pointerDamp
+    smooth.y += (pointer.current.y - smooth.y) * pointerDamp
     const scroll = scrollCurrent.current
-    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target + 0.18 * scroll, 14, delta)
+    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + (normalized.rig?.head ? 0 : smooth.x * 0.32) + 0.18 * scroll, 14, delta)
     group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, focusRunning ? 0.045 : 0, 4, delta)
-    const { spine, head } = normalized.rig
-    if (spine && normalized.restSpine) {
-      normalized.breathEuler.set(0, 0, reduced ? 0 : Math.sin(clock.elapsedTime * 1.5) * 0.009)
-      normalized.breath.setFromEuler(normalized.breathEuler)
-      spine.quaternion.copy(normalized.restSpine).multiply(normalized.breath)
-    }
-    if (hasTracking) {
-      const elapsed = performance.now() - reaction.current
-      const nod = !reduced && elapsed < 650 ? Math.sin(elapsed / 650 * Math.PI) * 0.12 : 0
-      for (const track of normalized.tracking) {
-        const isHead = track.bone === head
-        const pitch = isHead ? 0.12 : 0.05
-        const yaw = isHead ? 0.32 : 0.14
-        normalized.turnEuler.set(nod + (reduced ? 0 : -smooth.y * pitch), reduced ? 0 : smooth.x * yaw, 0)
+    const rig = normalized.rig
+    if (rig) {
+      const bones = [rig.head, rig.neck]
+      bones.forEach((bone, index) => {
+        const rest = normalized.rest[index]
+        if (!bone || !rest) return
+        const share = index === 0 ? 0.7 : 0.3
+        normalized.turnEuler.set(-smooth.y * 0.24 * share, smooth.x * 0.48 * share, 0)
         normalized.turn.setFromEuler(normalized.turnEuler)
-        track.target.copy(track.inverse).multiply(normalized.turn).multiply(track.parent).multiply(track.rest)
-        track.bone.quaternion.slerp(track.target, reduced ? 1 : 1 - Math.exp(-14 * delta))
+        bone.quaternion.copy(rest).multiply(normalized.turn)
+      })
+      if (rig.chest && normalized.rest[2]) {
+        normalized.turnEuler.set(0, 0, reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.008)
+        normalized.turn.setFromEuler(normalized.turnEuler)
+        rig.chest.quaternion.copy(normalized.rest[2]).multiply(normalized.turn)
       }
-    } else if (!reduced) {
-      group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.12, 14, delta)
-      group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + smooth.x * 0.32 + 0.18 * scroll, 14, delta)
     }
-    // Reapply from the saved bind pose so an external update cannot restore the A-pose.
-    const armPose = armRestPose.current
+    const armPose = armPoseRef.current
     if (armPose) {
-      armPose.left.matrixAutoUpdate = true
-      armPose.right.matrixAutoUpdate = true
       armPose.left.quaternion.copy(armPose.leftRest)
       armPose.right.quaternion.copy(armPose.rightRest)
       if (armPose.leftForearm && armPose.leftForearmRest) {
-        armPose.leftForearm.matrixAutoUpdate = true
         armPose.leftForearm.quaternion.copy(armPose.leftForearmRest)
       }
       if (armPose.rightForearm && armPose.rightForearmRest) {
-        armPose.rightForearm.matrixAutoUpdate = true
         armPose.rightForearm.quaternion.copy(armPose.rightForearmRest)
       }
       normalized.obj.updateMatrixWorld(true)
-      const aimBone = (bone: THREE.Bone, child: THREE.Bone, x: number, y: number) => {
-        const parent = bone.parent
-        if (!parent) return
-        bone.getWorldPosition(armPose.origin)
-        child.getWorldPosition(armPose.endpoint)
-        armPose.direction.copy(armPose.endpoint).sub(armPose.origin).normalize()
-        armPose.targetDirection.set(x, y, 0.04).normalize()
-        armPose.deltaQ.setFromUnitVectors(armPose.direction, armPose.targetDirection)
-        bone.getWorldQuaternion(armPose.worldQ)
-        parent.getWorldQuaternion(armPose.parentQ)
-        armPose.targetQ.copy(armPose.deltaQ).multiply(armPose.worldQ)
-        armPose.parentQ.invert()
-        bone.quaternion.copy(armPose.parentQ.multiply(armPose.targetQ))
-        bone.updateMatrixWorld(true)
-      }
-      // Aim upper arms almost vertically, then bring the forearms gently inward toward the thighs.
-      if (armPose.leftForearm) aimBone(armPose.left, armPose.leftForearm, -0.08, -1)
-      if (armPose.leftForearm && armPose.leftHand) aimBone(armPose.leftForearm, armPose.leftHand, 0.17, -1)
-      if (armPose.rightForearm) aimBone(armPose.right, armPose.rightForearm, 0.08, -1)
-      if (armPose.rightForearm && armPose.rightHand) aimBone(armPose.rightForearm, armPose.rightHand, -0.17, -1)
+      const leftSide = armPose.leftForearm
+        ? (armPose.leftForearm.getWorldPosition(armPose.endpoint).sub(armPose.left.getWorldPosition(armPose.origin)).x < 0 ? -1 : 1)
+        : -1
+      const rightSide = armPose.rightForearm
+        ? (armPose.rightForearm.getWorldPosition(armPose.endpoint).sub(armPose.right.getWorldPosition(armPose.origin)).x < 0 ? -1 : 1)
+        : 1
+      const outward = Math.sin(THREE.MathUtils.degToRad(16))
+      const down = -Math.cos(THREE.MathUtils.degToRad(16))
+      if (armPose.leftForearm) aimBone(armPose.left, armPose.leftForearm, leftSide * outward, down, armPose)
+      if (armPose.rightForearm) aimBone(armPose.right, armPose.rightForearm, rightSide * outward, down, armPose)
+      if (armPose.leftForearm && rig?.leftHand) aimBone(armPose.leftForearm, rig.leftHand, -leftSide * 0.2, -0.97, armPose)
+      if (armPose.rightForearm && rig?.rightHand) aimBone(armPose.rightForearm, rig.rightHand, -rightSide * 0.2, -0.97, armPose)
       armPose.skin.skeleton.update()
     }
   })
@@ -296,24 +277,24 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
     const blend = reduced ? 1 : 1 - Math.exp(-3 * delta)
     if (rim.current) {
       rim.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
-      rim.current.intensity = THREE.MathUtils.lerp(rim.current.intensity, (hovered.current ? 6.8 : 6) + Math.max(0, 1 - (performance.now() - reaction.current) / 850) * 2, blend)
+      rim.current.intensity = THREE.MathUtils.lerp(rim.current.intensity, (hovered.current ? 6.2 : 5.8) + Math.max(0, 1 - (performance.now() - reaction.current) / 850) * 0.6, blend)
     }
     if (bounce.current) {
-      bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, blend)
+      bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 1.35 : 1.0, blend)
       bounce.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
     }
-    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 0.65 : 0.55, blend)
-    if (hemisphere.current) hemisphere.current.intensity = THREE.MathUtils.lerp(hemisphere.current.intensity, focusRunning ? 1.35 : 1.25, blend)
+    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, 0.62, blend)
+    if (hemisphere.current) hemisphere.current.intensity = THREE.MathUtils.lerp(hemisphere.current.intensity, 1.35, blend)
   })
   return <>
-    <ambientLight ref={ambient} color="#EAF2FF" intensity={0.55} />
-    <hemisphereLight ref={hemisphere} args={['#E6F3FF', '#2E3B4E', 1.25]} />
-    <directionalLight color="#FFFFFF" intensity={2.35} position={[1.2, 4, 6.5]} />
-    <pointLight color="#C9F5F2" intensity={3.4} distance={10} position={[-4.5, 1.5, 3]} />
-    <pointLight color="#FFE4B5" intensity={3.4} distance={10} position={[4.5, 1.5, 3]} />
-    <pointLight ref={rim} color="#4ECDC4" intensity={5.2} position={[-3.5, 3.2, -3]} />
-    <pointLight color="#E5A93C" intensity={4.2} position={[3.5, 2.5, -2.5]} />
-    <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
+    <ambientLight ref={ambient} color="#EAF2FF" intensity={0.62} />
+    <hemisphereLight ref={hemisphere} args={['#E6F3FF', '#2B394B', 1.35]} />
+    <directionalLight color="#FFFFFF" intensity={2.55} position={[1.4, 4.2, 6.2]} />
+    <pointLight color="#C9F5F2" intensity={3.8} distance={9} position={[-3.8, 1.2, 2.8]} />
+    <pointLight color="#FFE4B5" intensity={3.8} distance={9} position={[3.8, 1.2, 2.8]} />
+    <pointLight ref={rim} color="#4ECDC4" intensity={5.8} position={[-3.2, 3, -3]} />
+    <pointLight color="#E5A93C" intensity={4.6} position={[3.2, 2.4, -2.6]} />
+    <pointLight ref={bounce} color="#4ECDC4" intensity={1} position={[0, -1.2, 0.4]} />
   </>
 }
 
@@ -342,7 +323,7 @@ function CameraFit({ focusRunning, reduced }: { focusRunning: boolean; reduced: 
       for (let i = 0; i < 32; i++) {
         const a = i / 32 * Math.PI * 2
         const y = 2.28 * Math.sin(a)
-        sample.set(2.28 * Math.cos(a), DAIS_BASE_Y - y * Math.cos(Math.PI * 0.45), y * Math.sin(Math.PI * 0.45)).project(camera)
+        sample.set(2.28 * Math.cos(a), DAIS_TOP_Y - y * Math.cos(Math.PI * 0.45), y * Math.sin(Math.PI * 0.45)).project(camera)
         if (Math.abs(sample.x) > 0.93 || Math.abs(sample.y) > 0.93) { fits = false; break }
       }
       sample.set(0, DAIS_TOP_Y + HERO_HEIGHT, 0).project(camera)
@@ -430,15 +411,15 @@ function Atmosphere({ reduced, pointer, particlesEnabled }: { reduced: boolean; 
   </>
 }
 
-function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scrollCurrent, hovered, month }: Pick<Props, 'rings' | 'dayCount' | 'onWedge' | 'month'> & {
+function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, hovered, month }: Pick<Props, 'rings' | 'dayCount' | 'onWedge' | 'month'> & {
   onHover: (value: string) => void
   reduced: boolean
   reaction: React.RefObject<number>
-  scrollCurrent: React.RefObject<number>
   hovered: React.RefObject<boolean>
 }) {
   const dais = useRef<THREE.Group>(null)
-  const spin = useRef(0)
+  const outerRings = useRef<THREE.Group>(null)
+  const outerRotation = useRef(0)
   const shadow = useRadialTexture()
   const core = useRef<THREE.MeshBasicMaterial>(null)
   const coreRing = useRef<THREE.Mesh>(null)
@@ -446,9 +427,11 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scroll
   const pulseMaterial = useRef<THREE.MeshBasicMaterial>(null)
   useFrame(({ clock }, delta) => {
     if (dais.current) {
-      if (!reduced) spin.current = (spin.current + Math.min(delta, 0.1) * 0.12) % (Math.PI * 2)
-      dais.current.rotation.z = spin.current + 0.8 * scrollCurrent.current
-      dais.current.position.y = DAIS_BASE_Y
+      dais.current.position.y = DAIS_TOP_Y
+    }
+    if (outerRings.current && !reduced) {
+      outerRotation.current = (outerRotation.current + Math.min(delta, 0.1) * 0.08) % (Math.PI * 2)
+      outerRings.current.rotation.z = outerRotation.current
     }
     if (core.current) {
       core.current.opacity = 0.45 + (!reduced ? Math.sin(clock.elapsedTime * 1.4) * 0.08 : 0) + (hovered.current ? 0.15 : 0)
@@ -464,9 +447,9 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scroll
     }
   })
   const width = Math.min(0.13, 1.35 / Math.max(1, rings.length) * 0.72)
-  return <group ref={dais} position={[0, DAIS_BASE_Y, 0]} rotation={[-Math.PI * 0.45, 0, 0]}>
+  return <group ref={dais} position={[0, DAIS_TOP_Y, 0]} rotation={[-Math.PI * 0.45, 0, 0]}>
     <mesh><circleGeometry args={[0.66, 64]} /><meshBasicMaterial color="#101b22" side={THREE.DoubleSide} /></mesh>
-    <mesh position={[0, 0, 0.035]} scale={[1.1, 0.72, 1]}>
+    <mesh position={[0, 0, 0.004]} scale={[1.1, 0.72, 1]}>
       <planeGeometry args={[1, 1]} /><meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} />
     </mesh>
     <mesh ref={coreRing} position={[0, 0, 0.04]}><ringGeometry args={[0.53, 0.54, 96]} />
@@ -475,10 +458,13 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scroll
     <mesh ref={pulse} position={[0, 0, 0.06]} visible={false}>
       <ringGeometry args={[0.97, 1, 96]} /><meshBasicMaterial ref={pulseMaterial} color="#4ECDC4" transparent depthWrite={false} side={THREE.DoubleSide} />
     </mesh>
-    {[0.68, 2.15, 2.26].map(r => <mesh key={r}>
-      <ringGeometry args={[r, r + 0.012, 128]} /><meshBasicMaterial color="#4ECDC4" transparent opacity={0.42} side={THREE.DoubleSide} />
-    </mesh>)}
-    <DaisRainRipples reduced={reduced} />
+    <mesh><ringGeometry args={[0.68, 0.692, 128]} /><meshBasicMaterial color="#4ECDC4" transparent opacity={0.42} side={THREE.DoubleSide} /></mesh>
+    <group ref={outerRings}>
+      {[2.15, 2.26].map(r => <mesh key={r}>
+        <ringGeometry args={[r, r + 0.012, 128]} /><meshBasicMaterial color="#4ECDC4" transparent opacity={0.42} side={THREE.DoubleSide} />
+      </mesh>)}
+    </group>
+    <DaisRainRipples reduced={reduced} planeOffset={0.008} />
     {rings.map((ring, j) => {
       const radius = 0.8 + j * (1.25 / Math.max(1, rings.length - 1))
       return <HabitBand key={ring.id} name={ring.name} days={ring.days} index={j} radius={radius} width={width}
@@ -570,7 +556,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
     <div className="stage-canvas-wrap">
     <StageBoundary fallback={fallback}>
       <Canvas camera={{ position: [0, 1.45, 5.1], fov: 37 }} dpr={[1.25, 2]} shadows={false}
-        onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.18 }}
+        onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.24 }}
         frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
         <ScrollMotion current={scrollCurrent} reduced={reduced} />
@@ -579,8 +565,8 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
         <CameraFit focusRunning={focusRunning} reduced={reduced} />
         <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} reaction={reaction} />
         <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={true} />
-        <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} scrollCurrent={scrollCurrent} hovered={hovered} />
-        <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={pulse} scrollCurrent={scrollCurrent} hovered={hovered} /></Suspense>
+        <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} hovered={hovered} />
+        <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} onSelect={pulse} scrollCurrent={scrollCurrent} hovered={hovered} /></Suspense>
       </Canvas>
     </StageBoundary>
     </div>

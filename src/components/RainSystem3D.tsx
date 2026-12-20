@@ -69,7 +69,7 @@ export function RainSystem3D({ reduced }: { reduced: boolean }) {
   </lineSegments>
 }
 
-export function DaisRainRipples({ reduced }: { reduced: boolean }) {
+export function DaisRainRipples({ reduced, planeOffset = 0.008 }: { reduced: boolean; planeOffset?: number }) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const ripples = useMemo(() => {
     const random = makeNoise(917)
@@ -96,7 +96,7 @@ export function DaisRainRipples({ reduced }: { reduced: boolean }) {
         ripples.relocate(drop)
       }
       const radius = 0.025 + drop.phase * 0.16
-      ripples.matrix.position.set(drop.x, drop.y, 0.055)
+      ripples.matrix.position.set(drop.x, drop.y, planeOffset)
       ripples.matrix.scale.setScalar(radius)
       ripples.matrix.updateMatrix()
       mesh.current.setMatrixAt(i, ripples.matrix.matrix)
