@@ -6,6 +6,7 @@ import availableMusic from 'virtual:music-inventory'
 import {ProgressDeck} from '../components/ProgressDeck'
 import '../styles/command-deck.css'
 import {useCommandChoreography} from '../hooks/useCommandChoreography'
+import {useHabits} from '../hooks/useHabits'
 const SpidermanCenterpiece3D=React.lazy(()=>import('../components/SpidermanCenterpiece3D').then(m=>({default:m.SpidermanCenterpiece3D})))
 function useFocusClock(minutes,onRecord) {
   const [duration,setDuration]=useState(minutes),[left,setLeft]=useState(minutes*60),[running,setRunning]=useState(false)
@@ -39,19 +40,11 @@ function getActiveStreak(habits, edits, now = new Date()) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
     return dateKey(d)
   }
-  const entryCount = Object.keys(edits).length
-  let best = { days:0, name:'No active streak', id:null }
-  for (const habit of habits) {
-    let offset = edits[dateAt(0)+'_'+habit.id]?.status === 'Completed' ? 0 : -1
-    let days = 0
-    while (days < entryCount && edits[dateAt(offset)+'_'+habit.id]?.status === 'Completed') {
-      days++; offset--
-    }
-    if (days > best.days) best = { days, name:habit.name, id:habit.id }
-  }
-  return { ...best, recent:Array.from({length:7},(_,i) => ({
-    date:dateAt(i-6), completed:!!best.id && edits[dateAt(i-6)+'_'+best.id]?.status === 'Completed'
-  })) }
+  const doneOn = date => habits.some(habit => edits[date+'_'+habit.id]?.status === 'Completed')
+  let offset = doneOn(dateAt(0)) ? 0 : -1
+  let days = 0
+  while (days < 3660 && doneOn(dateAt(offset))) { days++; offset-- }
+  return { days, name:days?'Daily habit streak':'No active streak', id:null, recent:Array.from({length:7},(_,i)=>({date:dateAt(i-6),completed:doneOn(dateAt(i-6))})) }
 }
 function jumpToMusic() {
   const stage = document.getElementById('command-stage')
@@ -84,19 +77,25 @@ export function Command({data,update,route,go}) {
   const [inspector,setInspector]=useState(null)
   const deck=React.useRef(null)
   useCommandChoreography(deck)
-  const dialog=React.useRef(null)
+  const dialog=React.useRef(null),habitDialog=React.useRef(null)
   useEffect(()=>{
     const d=dialog.current
     if(inspector&&!d.open)d.showModal()
     else if(!inspector&&d.open)d.close()
   },[inspector])
-  const [habitForm,setHabitForm]=useState(null),[wellDay,setWellDay]=useState(''),[scheduleText,setScheduleText]=useState(''),[scheduleEdit,setScheduleEdit]=useState(-1),[manual,setManual]=useState(false),[manualMinutes,setManualMinutes]=useState(25)
+  const [habitForm,setHabitForm]=useState(null),[habitError,setHabitError]=useState(''),[undoSnapshot,setUndoSnapshot]=useState(null),[wellDay,setWellDay]=useState(''),[scheduleText,setScheduleText]=useState(''),[scheduleEdit,setScheduleEdit]=useState(-1),[manual,setManual]=useState(false),[manualMinutes,setManualMinutes]=useState(25)
   const recordFocus=n=>update(d=>{d.focus.push({date:dateKey(),minutes:n});const h=d.habits.find(h=>h.id==='focus');if(h)d.edits[dateKey()+'_focus']={status:'Completed',note:n+' focus minutes'}})
   const clock=useFocusClock(data.settings.focusMinutes,recordFocus)
   const focusRunning=clock.running
   const [month,setMonth]=useState(dateKey().slice(0,7)),[edit,setEdit]=useState(null),[weekday,setWeekday]=useState((new Date().getDay()+6)%7)
-  const rings=React.useMemo(()=>data.habits.map(h=>({...h,days:Object.fromEntries(Array.from({length:31},(_,i)=>[i+1,data.edits[month+'-'+String(i+1).padStart(2,'0')+'_'+h.id]?.status]))})),[data.habits,data.edits,month])
-  const count=h=>Object.values(h.days).filter(s=>s==='Completed').length
+  useEffect(()=>{
+    const d=habitDialog.current
+    if(habitForm&&!d.open)d.showModal()
+    else if(!habitForm&&d.open)d.close()
+  },[habitForm])
+  const habitStore=useHabits({data,update,month})
+  const {habits,activeHabits,metrics,saveHabit,toggleDate,removeHabit,restoreHabit}=habitStore
+  const rings=React.useMemo(()=>metrics.rows.map(h=>({...h,days:Object.fromEntries(Array.from({length:31},(_,i)=>[i+1,data.edits[month+'-'+String(i+1).padStart(2,'0')+'_'+h.id]?.status]))})),[metrics.rows,data.edits,month])
   const selected=edit&&data.habits.find(h=>h.id===edit.id)
   const key=edit&&month+'-'+String(edit.day).padStart(2,'0')+'_'+edit.id
   const entry=key&&data.edits[key]
@@ -113,19 +112,28 @@ export function Command({data,update,route,go}) {
   const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
   const quotes=React.useMemo(()=>data.principles.filter(p=>p.pinned).map(p=>p.text),[data.principles])
   const today=dateKey(),todayIndex=(new Date().getDay()+6)%7
-  const streak=React.useMemo(()=>getActiveStreak(data.habits,data.edits),[data.habits,data.edits,today])
+  const streak=React.useMemo(()=>getActiveStreak(activeHabits,data.edits),[activeHabits,data.edits,today])
   const wellnessCount=['Sleep','Nutrition','Energy','Activity'].filter(k=>data.wellness?.[today]?.[k]!=null).length
   const totalFocus=focus.reduce((n,f)=>n+f.minutes,0)
   const shiftMonth=n=>{const [y,m]=month.split('-').map(Number);setMonth(dateKey(new Date(y,m-1+n,1)).slice(0,7));setEdit(null);setInspector(null)}
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
-  const toggleDay=React.useCallback((id,day)=>{
-    const key=month+'-'+String(day).padStart(2,'0')+'_'+id
-    update(d=>{
-      const previous=d.edits[key]
-      d.edits[key]={...previous,status:previous?.status==='Completed'?'':'Completed'}
-    })
+  const openNewHabit=()=>{setHabitError('');setHabitForm({name:'',target:30,unit:'min',category:'custom',targetDaysPerWeek:7,color:'#4ecdc4',createdAt:today})}
+  const deleteSelectedHabit=()=>{
+    const snapshot=removeHabit(habitForm.deleteId)
+    setUndoSnapshot(snapshot)
+    setHabitForm(null)
+  }
+  const saveSelectedHabit=event=>{
+    event.preventDefault()
+    const result=saveHabit(habitForm)
+    if(result.error){setHabitError(result.error);return}
+    setHabitForm(null);setHabitError('')
+  }
+  const toggleDay=React.useCallback((id,dateOrDay)=>{
+    const date=typeof dateOrDay==='number'?month+'-'+String(dateOrDay).padStart(2,'0'):dateOrDay
+    toggleDate(id,date)
     setCompletion(n=>n+1)
-  },[month,update])
+  },[toggleDate,month])
   const toggleTimer=React.useRef(clock.toggle)
   toggleTimer.current=clock.toggle
   useEffect(()=>{
@@ -178,12 +186,13 @@ export function Command({data,update,route,go}) {
       <Chip id="reading" detail={pct+'%'} open={setInspector} side="right" active={!!book}><span className="chip-sub">{book?.title||'No active book'}</span></Chip>
       <Chip id="streak" detail={streak.days+' DAYS'} open={()=>scrollToDeck('habit-tracker')} side="right" active={streak.days>0}>
         <span className="streak-dots" aria-label={streak.name+' · last 7 days'}>{streak.recent.map(d=><i key={d.date} title={d.date+(d.completed?' · Completed':' · No completion')} className={d.completed?'lit':''}/>)}</span>
+        <span className="streak-progress-track" aria-label={streak.recent.filter(d=>d.completed).length+' of 7 days active'}><i style={{width:(streak.recent.filter(d=>d.completed).length/7*100)+'%'}}/></span>
       </Chip>
       <Chip id="schedule" detail={dayNames[todayIndex].toUpperCase()} open={setInspector} side="right" active={!!data.schedule?.[todayIndex]?.length}><span className="chip-sub">{data.schedule?.[todayIndex]?.length||0} BLOCKS</span></Chip>
     </div>
     <div className="deck-dock" aria-label="Habit controls">
       <button aria-label="Previous month" onClick={()=>shiftMonth(-1)}>←</button><span>{monthLabel}</span><button aria-label="Next month" onClick={()=>shiftMonth(1)}>→</button>
-      <button className="dock-new" onClick={()=>{setHabitForm({name:'',target:30,unit:'min'});scrollToDeck('habit-form')}}>+ New Habit</button>
+      <button className="dock-new" onClick={openNewHabit}>+ New Habit</button>
       <button onClick={()=>scrollToDeck('habits-rankings')}>Habits &amp; Rankings</button>
     </div>
     </div>
@@ -209,18 +218,26 @@ export function Command({data,update,route,go}) {
     <section className="archive-lower-deck habit-inspector-body" id="habits-rankings" aria-label="Habits and rankings">
       <header className="lower-deck-heading"><h2>Habits &amp; Rankings</h2><button onClick={()=>scrollToDeck('command-stage')}>↑ Back to Stage</button></header>
 
-      <ProgressDeck habits={data.habits} edits={data.edits} month={month} shiftMonth={shiftMonth}
-        onToggle={toggleDay} onNew={()=>{setHabitForm({name:'',target:30,unit:'min'});scrollToDeck('habit-form')}}
-        onEdit={row=>{setHabitForm({...data.habits.find(h=>h.id===row.id)});scrollToDeck('habit-form')}}
-        onDelete={row=>{setHabitForm({deleteId:row.id,name:row.name});scrollToDeck('habit-form')}}
+      <ProgressDeck habits={activeHabits} edits={data.edits} month={month} shiftMonth={shiftMonth} onToday={()=>setMonth(today.slice(0,7))}
+        onToggle={toggleDay} onNew={openNewHabit}
+        onEdit={row=>{setHabitError('');setHabitForm({...habits.find(h=>h.id===row.id)})}}
+        onDelete={row=>{setHabitError('');setHabitForm({deleteId:row.id,name:row.name})}}
         analyticsLeft={<NextActions data={data} go={path=>{setInspector(null);go(path)}} onHabit={id=>{setMonth(today.slice(0,7));setEdit({id,day:new Date().getDate()});scrollToDeck('habit-day-editor')}} onTimer={()=>setInspector('timer')}/>}
-        analyticsRight={<Panel title="Habit Rankings & Persistence" code="STAT.05" className="ranking-panel">{rings.length?<div className="table-wrap"><table><thead><tr><th>RANK</th><th>HABIT</th><th>COMPLETION</th><th>CURRENT STREAK</th><th>VOLUME</th></tr></thead><tbody>{rings.slice().sort((a,b)=>count(b)-count(a)).map((h,i)=>{let streak=0;for(let d=new Date().getDate();d>0&&h.days[d]==='Completed';d--)streak++;const total=Object.values(h.days).filter(Boolean).length;const percent=total?Math.round(count(h)/total*100):0;return <tr key={h.id}><td>{i+1}</td><td>{h.name}</td><td><span className="rank-completion"><span className="rank-progress" aria-hidden="true"><i style={{width:percent+'%'}}/></span>{percent}%</span></td><td>{streak} DAYS</td><td>{count(h)} / {total}</td></tr>})}</tbody></table></div>:<p className="ranking-empty">Log your first habit to unlock rankings.</p>}</Panel>}/>
+        analyticsRight={<Panel title="Habit Rankings & Persistence" code="STAT.05" className="ranking-panel">{metrics.rows.length?<div className="table-wrap"><table><thead><tr><th>RANK</th><th>HABIT</th><th>COMPLETION</th><th>CURRENT / BEST</th><th>VOLUME</th></tr></thead><tbody>{metrics.rows.slice().sort((a,b)=>b.completionPercent-a.completionPercent||b.currentStreak-a.currentStreak).map((h,i)=><tr key={h.id}><td>#{i+1}</td><td><span className="ranking-habit-name"><i style={{background:h.color}}/>{h.name}</span></td><td><span className="rank-completion"><span className="rank-progress" aria-hidden="true"><i style={{width:h.completionPercent+'%'}}/></span>{h.completionPercent}%</span></td><td>{h.currentStreak} / {h.bestStreak} DAYS</td><td>{h.done} / {h.total}</td></tr>)}</tbody></table></div>:<p className="ranking-empty">Log your first habit to unlock rankings.</p>}</Panel>}/>
       <div className="corridor-zone archive-extras"><div className="corridor-wing">
-      <div id="habit-form">
-          {habitForm&&(habitForm.deleteId?<div className="inline-editor">Delete {habitForm.name}? <button onClick={()=>{update(d=>{d.habits=d.habits.filter(h=>h.id!==habitForm.deleteId)});setHabitForm(null)}}>Confirm Delete</button><button onClick={()=>setHabitForm(null)}>Cancel</button></div>:<form onSubmit={e=>{e.preventDefault();update(d=>{if(habitForm.id)Object.assign(d.habits.find(h=>h.id===habitForm.id),habitForm);else d.habits.push({...habitForm,id:String(Date.now())})});setHabitForm(null)}}><label>Habit Name<input required value={habitForm.name} onChange={e=>setHabitForm({...habitForm,name:e.target.value})}/></label><label>Daily Target<input type="number" min="1" value={habitForm.target} onChange={e=>setHabitForm({...habitForm,target:+e.target.value})}/></label><button>Save Habit</button><button type="button" onClick={()=>setHabitForm(null)}>Cancel</button></form>)}
           {edit&&<div className="inline-editor" id="habit-day-editor"><div className="readout"><b>{selected?.name} · {month}-{String(edit.day).padStart(2,'0')}</b><button onClick={()=>setEdit(null)}>Close</button></div><div className="actions">{['Completed','Partial','Skipped',''].map(s=><button className={(entry?.status||'')===s?'active':''} key={s} onClick={()=>saveEdit(s,entry?.note||'')}>{s||'Empty'}</button>)}</div><label>Notes<input value={entry?.note||''} onChange={e=>saveEdit(entry?.status||'Partial',e.target.value)}/></label></div>}
-      </div>
-</div></div>
+      </div></div>
+      <dialog ref={habitDialog} className="habit-crud-dialog" aria-labelledby="habit-dialog-title" onCancel={e=>{e.preventDefault();setHabitForm(null)}} onClose={()=>setHabitForm(null)} onClick={e=>{if(e.target===e.currentTarget)setHabitForm(null)}}>
+        {habitForm&&(habitForm.deleteId?<div className="habit-crud-content"><header><div><small>CHRONOS / RECORDS</small><h2 id="habit-dialog-title">Remove habit?</h2></div><button type="button" onClick={()=>setHabitForm(null)} aria-label="Close">×</button></header><p>Remove <strong>{habitForm.name}</strong> and its completion history?</p><div className="habit-form-actions"><button type="button" onClick={()=>setHabitForm(null)}>Cancel</button><button type="button" className="danger-button" onClick={deleteSelectedHabit}>Remove Habit</button></div></div>:<form className="habit-crud-content" onSubmit={saveSelectedHabit}>
+          <header><div><small>CHRONOS / RECORDS</small><h2 id="habit-dialog-title">{habitForm.id?'Edit Habit':'New Habit'}</h2></div><button type="button" onClick={()=>setHabitForm(null)} aria-label="Close">×</button></header>
+          <label>Habit name<input autoFocus required maxLength={80} value={habitForm.name||''} onChange={e=>{setHabitForm({...habitForm,name:e.target.value});setHabitError('')}} placeholder="e.g. Morning walk"/></label>
+          <div className="habit-form-grid"><label>Category<select value={habitForm.category||'custom'} onChange={e=>setHabitForm({...habitForm,category:e.target.value})}>{[['focus','Focus'],['fitness','Fitness'],['learning','Learning'],['wellness','Wellness'],['custom','Custom']].map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label><label>Target days / week<select value={habitForm.targetDaysPerWeek||7} onChange={e=>setHabitForm({...habitForm,targetDaysPerWeek:+e.target.value})}>{Array.from({length:7},(_,i)=><option value={i+1} key={i+1}>{i+1} {i===0?'day':'days'}</option>)}</select></label></div>
+          <div className="habit-form-grid"><label>Daily target<input type="number" min="1" max="9999" value={habitForm.target??30} onChange={e=>setHabitForm({...habitForm,target:+e.target.value})}/></label><label>Unit<input maxLength={12} value={habitForm.unit||''} onChange={e=>setHabitForm({...habitForm,unit:e.target.value})} placeholder="min, pages, etc."/></label></div>
+          <label>Accent color<div className="habit-color-row">{['#4ecdc4','#e5a93c','#ff5d73','#62d39b','#7a9cff'].map(color=><button type="button" key={color} className={habitForm.color===color?'selected':''} style={{'--swatch':color}} aria-label={'Select '+color} aria-pressed={habitForm.color===color} onClick={()=>setHabitForm({...habitForm,color})}/>)}</div></label>
+          {habitError&&<p className="habit-form-error" role="alert">{habitError}</p>}<div className="habit-form-actions"><button type="button" onClick={()=>setHabitForm(null)}>Cancel</button><button type="submit" className="btn-amber">{habitForm.id?'Save Changes':'Create Habit'}</button></div>
+        </form>)}
+      </dialog>
+      {undoSnapshot&&<div className="habit-undo-toast" role="status">Habit removed <button onClick={()=>{restoreHabit(undoSnapshot);setUndoSnapshot(null)}}>Undo</button><button aria-label="Dismiss" onClick={()=>setUndoSnapshot(null)}>×</button></div>}
     </section>
   </div>
 }

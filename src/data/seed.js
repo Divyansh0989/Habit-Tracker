@@ -5,13 +5,13 @@ export function daysInMonth(month) {
   return new Date(year,m,0).getDate()
 }
 export function seedData() {
-  const today = new Date().getDate()
+  const today = new Date().getDate(), createdAt = dateKey()
   const habits = [
-    {id:'focus', name:'Deep Work', unit:'min', target:90},
-    {id:'read', name:'Reading', unit:'min', target:60},
-    {id:'move', name:'Movement', unit:'min', target:30},
-    {id:'reflect', name:'Reflection', unit:'min', target:15},
-    {id:'sleep', name:'Sleep Routine', unit:'hrs', target:8}
+    {id:'focus', name:'Deep Work', unit:'min', target:90,category:'focus',targetDaysPerWeek:5,color:'#4ecdc4',createdAt},
+    {id:'read', name:'Reading', unit:'min', target:60,category:'learning',targetDaysPerWeek:5,color:'#e5a93c',createdAt},
+    {id:'move', name:'Movement', unit:'min', target:30,category:'fitness',targetDaysPerWeek:4,color:'#62d39b',createdAt},
+    {id:'reflect', name:'Reflection', unit:'min', target:15,category:'wellness',targetDaysPerWeek:7,color:'#7a9cff',createdAt},
+    {id:'sleep', name:'Sleep Routine', unit:'hrs', target:8,category:'wellness',targetDaysPerWeek:7,color:'#ff5d73',createdAt}
   ]
   const edits = {}
   habits.forEach((h,j) => {
@@ -46,6 +46,19 @@ export function blankData() {
 }
 export const storageKey = 'archive_chronos_v1'
 export function loadData(storage=globalThis.localStorage) {
-  try { const data=JSON.parse(storage.getItem(storageKey)||storage.getItem('chronos-atlas-v1')); if(data?.version===1 && data.habits && data.settings) return data } catch {}
+  try {
+    const data=JSON.parse(storage.getItem(storageKey)||storage.getItem('chronos-atlas-v1'))
+    if(data?.version===1 && data.habits && data.settings) {
+      data.habits=data.habits.map((habit,index)=>({
+        ...habit,
+        category:habit.category||'custom',
+        targetDaysPerWeek:Math.min(7,Math.max(1,Number(habit.targetDaysPerWeek)||7)),
+        color:habit.color||['#4ecdc4','#e5a93c','#62d39b','#7a9cff','#ff5d73'][index%5],
+        createdAt:habit.createdAt||dateKey(),
+        archived:Boolean(habit.archived)
+      }))
+      return data
+    }
+  } catch {}
   return seedData()
 }

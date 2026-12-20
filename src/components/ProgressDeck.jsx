@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { getHabitMetrics } from '../data/habitMetrics'
+import { dateKey } from '../data/seed'
 import '../styles/progress-deck.css'
 
 
@@ -24,19 +25,23 @@ function Bars({ values, daily=false }) {
 function TrackerWing({ m, start, end, onToggle, onEdit, onDelete }) {
   const days=m.daily.filter(d=>d.day>=start&&d.day<=end)
   return <div className="tracker-scroll"><table className="tracker-table">
-    <thead><tr><th className="sticky-habit">Habit</th>{days.map(d=><th key={d.day}>{d.day}</th>)}</tr>
-      <tr><th className="sticky-habit">Day</th>{days.map(d=><th key={d.day}>{new Date(d.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'}).slice(0,2)}</th>)}</tr></thead>
-    <tbody>{m.rows.map(row=><tr key={row.id}><th className="sticky-habit"><span>{row.name}</span>
+    <thead><tr><th className="sticky-habit">Habit</th>{days.map(d=><th key={d.day} className={d.date===dateKey()?'today-column':(!d.available?'future-column':'')}>{d.day}</th>)}</tr>
+      <tr><th className="sticky-habit">Day</th>{days.map(d=><th key={d.day} className={d.date===dateKey()?'today-column':(!d.available?'future-column':'')}>{new Date(d.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'}).slice(0,2)}</th>)}</tr></thead>
+    <tbody>{m.rows.map(row=><tr key={row.id}><th className="sticky-habit"><span className="tracker-habit-name">{row.name}</span><span className="tracker-habit-meta">{row.completionPercent}% · {row.done}/{row.total}</span><span className="habit-progress-track"><i style={{width:row.completionPercent+'%',background:row.color}}/></span>
       <span className="tracker-row-actions"><button aria-label={'Edit '+row.name} onClick={()=>onEdit(row)}>✎</button><button aria-label={'Delete '+row.name} onClick={()=>onDelete(row)}>×</button></span></th>
-      {days.map(d=><td key={d.day}><input type="checkbox" checked={row.completed[d.day-1]}
-        aria-label={row.name+' · '+d.date} onChange={()=>onToggle(row.id,d.day)}/></td>)}</tr>)}</tbody>
+      {days.map(d=><td key={d.day} className={(d.date===dateKey()?'today-column ':'')+(!d.available?'future-column':'')}>
+        <input type="checkbox" checked={row.completed[d.day-1]} disabled={!d.available}
+          title={row.name+' · '+d.date+' · '+(row.completed[d.day-1]?'Completed':d.available?'Pending':'Future date')}
+          aria-label={row.name+' · '+d.date+' · '+(row.completed[d.day-1]?'completed':d.available?'pending':'future date')}
+          onChange={()=>onToggle(row.id,d.date)}/></td>)}</tr>)}</tbody>
   </table></div>
 }
 
-export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew, onEdit, onDelete, trackerExtra, analyticsLeft, analyticsRight }) {
+export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew, onEdit, onDelete, onToday, trackerExtra, analyticsLeft, analyticsRight }) {
   const [trackerRange, setTrackerRange] = useState(0)
   const m=useMemo(()=>getHabitMetrics(habits,edits,month),[habits,edits,month])
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
+  const currentMonth=dateKey().slice(0,7)
   return <>
     <section className="corridor-zone progress-deck" aria-label="Chronos Atlas Progress Deck">
       <div className="corridor-wing">
@@ -57,7 +62,7 @@ export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew
           </div>
         </Panel>
         <Panel title="Performance Summary"><div className="progress-table-wrap"><table className="performance-table"><thead><tr>{['HABIT','DONE','LEFT','%'].map(x=><th key={x}>{x}</th>)}</tr></thead>
-          <tbody>{m.rows.map(row=><tr key={row.id}><td>{row.name}</td><td>{row.done}</td><td>{m.days-row.done}</td><td>{Math.round(row.done/m.days*100)}%</td></tr>)}</tbody></table></div>
+          <tbody>{m.rows.map(row=><tr key={row.id}><td>{row.name}</td><td>{row.done}</td><td>{row.total-row.done}</td><td>{row.completionPercent}%</td></tr>)}</tbody></table></div>
           {!m.rows.length&&<p>No habits yet. Add one in the tracker below.</p>}
         </Panel>
         {analyticsRight}
@@ -66,7 +71,7 @@ export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew
     <section className="habit-grid-section tracker-dock" id="habit-tracker" aria-label="Habit Tracker">
       <header className="tracker-dock-head">
         <div className="tracker-dock-title"><small>CHRONOS ATLAS / RECORDS</small><h2>Habit Tracker</h2>
-          <div className="tracker-month"><button onClick={()=>shiftMonth(-1)} aria-label="Previous month">‹</button><span>{monthLabel}</span><button onClick={()=>shiftMonth(1)} aria-label="Next month">›</button></div>
+          <div className="tracker-month"><button onClick={()=>shiftMonth(-1)} aria-label="Previous month">‹</button><span>{monthLabel}</span><button onClick={()=>shiftMonth(1)} aria-label="Next month">›</button>{month!==currentMonth&&<button className="tracker-today" onClick={onToday}>Today</button>}</div>
         </div>
         <div className="tracker-range" role="group" aria-label="Choose habit tracker weeks">
           <button type="button" aria-pressed={trackerRange===0} onClick={()=>setTrackerRange(0)}>Weeks 1–2</button>
@@ -75,7 +80,8 @@ export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew
         <button className="btn-amber tracker-new" onClick={onNew}>+ New Habit</button>
       </header>
       <div className="tracker-dock-table">
-        <TrackerWing m={m} start={trackerRange===0?1:15} end={trackerRange===0?14:m.days} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete}/>
+        {m.rows.length>0&&<div className="tracker-today-summary"><div><span>TODAY</span><strong>{m.todayDone} / {m.todayTotal} habits</strong></div><div className="habit-progress-track"><i style={{width:m.todayPercent+'%'}}/></div><b>{m.todayPercent}%</b></div>}
+        {m.rows.length?<TrackerWing m={m} start={trackerRange===0?1:15} end={trackerRange===0?14:m.days} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete}/>:<div className="tracker-empty"><p>No habits yet. Start with one small daily action.</p><button className="btn-amber" onClick={onNew}>+ New Habit</button></div>}
       </div>
       {trackerExtra}
     </section>

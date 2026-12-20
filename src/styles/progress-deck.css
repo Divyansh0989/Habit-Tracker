@@ -81,6 +81,33 @@
 .tracker-dock-table .tracker-table th,.tracker-dock-table .tracker-table td{padding:6px 5px}
 .tracker-dock-table .tracker-table input[type=checkbox]{width:19px;height:19px}
 .ranking-empty{margin:0;min-height:72px;display:grid;place-items:center;text-align:center;color:#b8c5d3;font:500 12px var(--font-ui)}
+.tracker-today-summary{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08);font:500 11px var(--font-mono);font-variant-numeric:tabular-nums}
+.tracker-today-summary>div:first-child{display:flex;gap:10px;align-items:center}.tracker-today-summary span{color:#9fb0c4}.tracker-today-summary strong{color:#f5f8fc}
+.streak-progress-track{display:block;height:3px;width:100%;max-width:115px;margin-top:6px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.12)}
+.streak-progress-track i{display:block;height:100%;background:linear-gradient(90deg,#4ecdc4,#e5a93c);transition:width .3s ease}
+.habit-progress-track{display:block;height:4px;min-width:36px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.1)}
+.habit-progress-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4ecdc4,#e5a93c);transition:width .3s ease}
+.tracker-habit-name{display:block;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tracker-habit-meta{display:block;margin:3px 0 4px;color:#9fb0c4;font:10px var(--font-mono);font-variant-numeric:tabular-nums}
+.tracker-row-actions{opacity:.35;transition:opacity .2s}.tracker-table tr:hover .tracker-row-actions,.tracker-row-actions:focus-within{opacity:1}
+.tracker-table th.today-column,.tracker-table td.today-column{background-color:rgba(78,205,196,.1);box-shadow:inset 1px 0 rgba(78,205,196,.22),inset -1px 0 rgba(78,205,196,.22)}
+.tracker-table th.future-column,.tracker-table td.future-column{opacity:.48}.tracker-table input:disabled{cursor:not-allowed}
+.tracker-empty{display:grid;justify-items:center;gap:8px;padding:22px;color:#9fb0c4;text-align:center;font:500 12px var(--font-ui)}.tracker-empty p{margin:0}
+.ranking-habit-name{display:inline-flex;align-items:center;gap:7px}.ranking-habit-name i{width:7px;height:7px;border-radius:50%;box-shadow:0 0 8px currentColor}
+.habit-crud-dialog{width:min(92vw,480px);max-width:none;max-height:88vh;padding:0;overflow:auto;color:#eef3f8;background:rgba(8,12,18,.97);border:1px solid rgba(255,255,255,.15);border-radius:16px;box-shadow:0 28px 90px rgba(0,0,0,.65);z-index:50}
+.habit-crud-dialog::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(5px)}
+.habit-crud-content{display:grid;gap:14px;padding:20px;font:500 13px var(--font-ui)}
+.habit-crud-content header{display:flex;justify-content:space-between;align-items:start;gap:12px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.1)}
+.habit-crud-content header small{font:500 10px var(--font-mono);letter-spacing:.08em;color:#9fb0c4}.habit-crud-content h2{margin:4px 0 0;font:600 22px var(--font-display)}
+.habit-crud-content header>button{width:32px;height:32px;padding:0;border-radius:8px;background:rgba(255,255,255,.06)}
+.habit-crud-content>label,.habit-form-grid label{display:grid;gap:6px;color:#b8c5d3;font-size:12px}
+.habit-crud-content input,.habit-crud-content select{width:100%;min-height:40px;padding:8px 10px;color:#f5f8fc;background:#101720;border:1px solid rgba(255,255,255,.14);border-radius:8px;font:500 13px var(--font-ui)}
+.habit-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.habit-color-row{display:flex;gap:10px;align-items:center}
+.habit-color-row button{width:26px;height:26px;padding:0;border-radius:50%;background:var(--swatch);border:2px solid rgba(255,255,255,.25);box-shadow:0 0 10px color-mix(in srgb,var(--swatch),transparent 55%)}
+.habit-color-row button.selected{outline:2px solid #f5f8fc;outline-offset:3px}.habit-form-actions{display:flex;justify-content:end;gap:8px;margin-top:2px}
+.habit-form-actions button{min-height:38px;padding:0 14px;border-radius:8px}.danger-button{color:#ff8290;border-color:rgba(255,93,115,.4)}
+.habit-form-error{margin:0;color:#ff8290;font-size:12px}.habit-undo-toast{position:fixed;right:20px;bottom:20px;z-index:80;display:flex;align-items:center;gap:12px;padding:10px 12px;color:#eef3f8;background:rgba(12,17,24,.96);border:1px solid rgba(255,255,255,.16);border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.45);font:500 12px var(--font-ui)}
+.habit-undo-toast button{color:#e5a93c;background:transparent;border:0;font-weight:600}.habit-undo-toast button:last-child{color:#9fb0c4}
 @media(max-width:760px){
   .tracker-dock{padding:12px;margin-top:1.25rem;gap:10px}
   .tracker-dock-head{grid-template-columns:1fr auto;gap:10px}
@@ -89,4 +116,5 @@
   .tracker-range{justify-self:start}
   .tracker-new{justify-self:end}
   .tracker-dock-table .tracker-table{width:max-content;min-width:100%}
+  .tracker-today-summary{grid-template-columns:1fr auto}.tracker-today-summary>.habit-progress-track{grid-row:2;grid-column:1/-1}
 }
