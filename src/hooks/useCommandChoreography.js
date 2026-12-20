@@ -12,18 +12,23 @@ export function useCommandChoreography(root) {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     let context, frame = 0, mounted = true
     const clamp = n => Math.max(0, Math.min(1, n))
+    const smooth = n => n * n * (3 - 2 * n)
     const sync = () => {
       const p = getCommandScrollProgress()
-      const overview = media.matches ? Number(p < 0.42) : 1 - clamp((p - 0.28) / 0.17)
-      const audio = media.matches ? Number(p >= 0.42 && p < 0.95) : clamp((p - 0.42) / 0.1) * (1 - clamp((p - 0.85) / 0.15))
+      const overview = media.matches ? Number(p < 0.42) : 1 - smooth(clamp((p - 0.28) / 0.17))
+      const audio = media.matches ? Number(p >= 0.42 && p < 0.95) : 1 - smooth(clamp((p - 0.3) / 0.3))
       const pageRange = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
       const depth = clamp(window.scrollY / pageRange)
       const depthLabel = element.querySelector('.scroll-depth')
       if (depthLabel) depthLabel.textContent = String(Math.round(depth * 100)).padStart(2, '0') + '%'
-      const cueFade = media.matches ? Number(p < 0.95) : 1 - clamp((p - 0.8) / 0.2)
+      const cueFade = media.matches ? Number(p < 0.95) : 1 - smooth(clamp((p - 0.42) / 0.3))
       element.style.setProperty('--cue-fade', String(cueFade))
+      const headingFade = media.matches ? 1 : smooth(clamp((p - 0.1) / 0.15))
+      element.style.setProperty('--heading-fade', String(headingFade))
       const cue = element.querySelector('.stage-scroll-cue')
       if (cue) cue.inert = cueFade < 0.5
+      const heading = element.querySelector('.lower-deck-heading')
+      if (heading) heading.inert = headingFade < 0.5
       element.style.setProperty('--zone-progress', String(p))
       element.style.setProperty('--overview-fade', String(overview))
       element.style.setProperty('--audio-fade', String(audio))
@@ -42,11 +47,12 @@ export function useCommandChoreography(root) {
     const setup = () => {
       context?.revert()
       if (!media.matches) context = gsap.context(() => {
+        const progressZone = element.querySelector('.progress-deck')
         for (const zone of element.querySelectorAll('.corridor-zone')) {
           gsap.fromTo(zone.querySelectorAll('.corridor-wing'),
             { y: 24, opacity: 0, '--wing-reveal': 0 },
             { y: 0, opacity: 1, '--wing-reveal': 1, ease: 'none',
-              scrollTrigger: { trigger: zone, start: 'top 85%', end: 'top 65%', scrub: true, invalidateOnRefresh: true } })
+              scrollTrigger: { trigger: zone, start: () => zone === progressZone && window.matchMedia('(min-width: 1024px)').matches ? 'top 67%' : 'top 90%', end: () => zone === progressZone && window.matchMedia('(min-width: 1024px)').matches ? 'top 47%' : 'top 70%', scrub: 0.35, invalidateOnRefresh: true } })
         }
       }, element)
       sync()
@@ -68,7 +74,7 @@ export function useCommandChoreography(root) {
       window.removeEventListener('chronos:stage-ready', refresh)
       media.removeEventListener('change', setup)
       context?.revert()
-      for (const p of ['--cue-fade','--zone-progress','--overview-fade','--audio-fade','--music-visibility','--stage-fade','--stage-interaction','--shards-motion','--rail-progress']) element.style.removeProperty(p)
+      for (const p of ['--cue-fade','--heading-fade','--zone-progress','--overview-fade','--audio-fade','--music-visibility','--stage-fade','--stage-interaction','--shards-motion','--rail-progress']) element.style.removeProperty(p)
     }
   }, [root])
 }

@@ -137,7 +137,7 @@
 @keyframes status-pulse{50%{opacity:.55}}
 @keyframes cue-down{50%{translate:0 3px}}
 @media(min-width:1024px){
- .spatial-deck .deck-hero{height:160vh;min-height:0}
+ .spatial-deck .deck-hero{height:112vh!important;min-height:0}
  .spatial-deck .deck-chips .chip-focus,.spatial-deck .deck-chips .chip-reading{top:18%}
  .spatial-deck .deck-chips .chip-timer,.spatial-deck .deck-chips .chip-streak{top:42%}
  .spatial-deck .deck-chips .chip-wellness,.spatial-deck .deck-chips .chip-schedule{top:68%}
@@ -164,6 +164,24 @@
  .system-quick-nav i,.scroll-chevron{animation:none}
 }
 @media(min-width:1024px){
- .spatial-deck .deck-hero{height:140vh}
+ .spatial-deck .deck-hero{height:112vh!important}
 }
 .deck-sticky > .stage-scroll-cue{z-index:4;opacity:var(--cue-fade,1)}
+@media(min-width:1024px){
+ .spatial-deck .archive-lower-deck{padding-top:clamp(2rem,5vh,3.5rem)}
+ .spatial-deck .corridor-zone.progress-deck{margin-top:8px}
+ .spatial-deck .progress-deck .progress-heading{padding:8px 10px}
+ .spatial-deck .progress-deck .progress-heading h2{font-size:clamp(23px,2.2vw,32px)}
+ .spatial-deck .progress-deck .corridor-wing{gap:10px}
+}
+
+@media(min-width:1024px){
+ .spatial-deck .archive-lower-deck{padding-top:clamp(2rem,5vh,3.5rem)}
+ .spatial-deck .archive-lower-deck>.corridor-zone.progress-deck{margin-top:8px}
+ .spatial-deck .archive-lower-deck>.corridor-zone.progress-deck .corridor-wing{gap:10px}
+ .spatial-deck .archive-lower-deck>.corridor-zone.progress-deck .progress-heading{padding:8px 10px}
+ .spatial-deck .archive-lower-deck>.corridor-zone.progress-deck .progress-heading h2{font-size:clamp(23px,2.2vw,32px)}
+ .spatial-deck .archive-lower-deck{margin-top:-260px}
+ .spatial-deck .lower-deck-heading{opacity:var(--heading-fade,0);pointer-events:none}
+ .spatial-deck .lower-deck-heading button{pointer-events:auto}
+}

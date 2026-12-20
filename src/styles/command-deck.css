@@ -39,7 +39,7 @@
 .memory-list strong,.memory-list small{display:block}
 @media(max-width:767px){
   .deck-sticky .deck-scene{top:42px;height:43%;width:100%}
-  .deck-sticky .deck-hero,.deck-hero{height:220vh}
+  .deck-sticky .deck-hero,.deck-hero{height:112vh}
   .deck-sticky .stage-title{position:absolute;left:10px;top:48px;bottom:auto;margin:0;padding:5px 7px;max-width:145px}
   .deck-sticky .stage-title span{font-size:7px}
   .deck-sticky .stage-title h2{font-size:19px}
@@ -69,7 +69,7 @@
 @media(prefers-reduced-motion:reduce){.equalizer.playing i{animation:none}}
 
 /* Keep the sticky viewport flush with the page at every breakpoint. */
-.spatial-deck .deck-hero{height:220vh;min-height:0;padding:0}
+.spatial-deck .deck-hero{height:112vh;min-height:0;padding:0}
 
 @media(max-width:767px){
   .deck-sticky .deck-scene{height:calc(65% - 42px)}

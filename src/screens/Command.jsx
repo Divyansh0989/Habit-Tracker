@@ -54,9 +54,7 @@ function getActiveStreak(habits, edits, now = new Date()) {
   })) }
 }
 function jumpToMusic() {
-  const stage = document.getElementById('command-stage')
-  if (!stage) return
-  window.scrollTo({top:stage.offsetTop + Math.max(1,stage.offsetHeight-window.innerHeight)*0.63,
+  window.scrollTo({top:Math.max(1,window.innerHeight)*0.42,
     behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 }
 
