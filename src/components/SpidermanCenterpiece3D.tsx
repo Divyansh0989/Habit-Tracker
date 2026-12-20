@@ -13,7 +13,8 @@ import { getCommandScrollProgress } from '../animation/commandScroll'
 import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
 
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
-const MODEL_Y_ROTATION = -0.18
+// Keep the hero square to the camera; pointer tracking adds the subtle turn.
+const MODEL_Y_ROTATION = 0
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.75
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
@@ -36,24 +37,27 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
 function relaxPose(obj: THREE.Object3D) {
   const bones: THREE.Bone[] = []
   obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
-  const find = (pattern: RegExp) => bones.find(b => pattern.test(b.name) && !/twist|deform|base/i.test(b.name))
+  const boneKey = (bone: THREE.Bone) => bone.name.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const find = (pattern: RegExp) => bones.find(b => pattern.test(boneKey(b)) && !/twist|deform|base/i.test(b.name))
   const moveToward = (bone: THREE.Bone | undefined, child: THREE.Bone | undefined, direction: THREE.Vector3) => {
     if (!bone || !child) return
     obj.updateMatrixWorld(true)
-    const origin = bone.getWorldPosition(new THREE.Vector3())
-    const current = child.getWorldPosition(new THREE.Vector3()).sub(origin).normalize()
-    if (current.lengthSq() < 0.5) return
-    const world = bone.getWorldQuaternion(new THREE.Quaternion())
     const parent = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion()
-    const delta = new THREE.Quaternion().setFromUnitVectors(current, direction.normalize())
-    bone.quaternion.copy(parent.invert().multiply(delta).multiply(world))
+    const localChildDirection = child.position.clone().applyQuaternion(bone.quaternion).normalize()
+    const targetParentDirection = direction.clone().normalize().applyQuaternion(parent.clone().invert()).normalize()
+    if (localChildDirection.lengthSq() < 0.5 || targetParentDirection.lengthSq() < 0.5) return
+    const delta = new THREE.Quaternion().setFromUnitVectors(localChildDirection, targetParentDirection)
+    bone.quaternion.premultiply(delta)
     bone.updateMatrixWorld(true)
+    obj.updateMatrixWorld(true)
   }
   let posed = false
   for (const side of ['l', 'r'] as const) {
-    const upper = find(new RegExp('^(upperarm_' + side + '|(?:left|right)upperarm)', 'i'))
-    const lower = find(new RegExp('^(lowerarm_' + side + '|forearm_' + side + '|(?:left|right)forearm)', 'i'))
-    const hand = find(new RegExp('^hand_' + side, 'i'))
+    const sideName = side === 'l' ? 'left' : 'right'
+    // Covers the asset's mixamorig:LeftArm_09 / RightArm_033 names as well as common Blender rigs.
+    const upper = find(new RegExp('(?:' + sideName + 'arm|arm' + side + ')'))
+    const lower = find(new RegExp('(?:' + sideName + 'forearm|forearm' + side + '|lowerarm' + side + ')'))
+    const hand = find(new RegExp('(?:' + sideName + 'hand|hand' + side + ')'))
     if (!upper || !lower) continue
     obj.updateMatrixWorld(true)
     const a = upper.getWorldPosition(new THREE.Vector3())
