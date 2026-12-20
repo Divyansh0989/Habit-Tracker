@@ -17,10 +17,6 @@ const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.65
 const DAIS_TOP_Y = -1.5
-const LEFT_ARM_DROP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.05)
-const RIGHT_ARM_DROP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 1.05)
-const LEFT_FOREARM_BEND = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.18)
-const RIGHT_FOREARM_BEND = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.18)
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -48,10 +44,12 @@ function relaxPose(obj: THREE.Object3D) {
   const rightArm = find(/^mixamorig:rightarm(?:_|$)/i) || find(/^(?:rightarm|upperarm_r|r_upperarm|bip.*upperarm_r)$/i)
   const leftForearm = find(/^mixamorig:leftforearm(?:_|$)/i) || find(/^(?:leftforearm|forearm_l|l_forearm)$/i)
   const rightForearm = find(/^mixamorig:rightforearm(?:_|$)/i) || find(/^(?:rightforearm|forearm_r|r_forearm)$/i)
+  const leftHand = find(/^mixamorig:lefthand(?:_|$)/i) || find(/^(?:lefthand|hand_l|l_hand)$/i)
+  const rightHand = find(/^mixamorig:righthand(?:_|$)/i) || find(/^(?:righthand|hand_r|r_hand)$/i)
   const spine = find(/^spine_03/i)
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
-  return { skin, leftArm, rightArm, leftForearm, rightForearm,
+  return { skin, leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand,
     spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
 }
 
@@ -74,10 +72,20 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     right: THREE.Bone
     leftForearm?: THREE.Bone
     rightForearm?: THREE.Bone
+    leftHand?: THREE.Bone
+    rightHand?: THREE.Bone
     leftRest: THREE.Quaternion
     rightRest: THREE.Quaternion
     leftForearmRest?: THREE.Quaternion
     rightForearmRest?: THREE.Quaternion
+    origin: THREE.Vector3
+    endpoint: THREE.Vector3
+    direction: THREE.Vector3
+    targetDirection: THREE.Vector3
+    worldQ: THREE.Quaternion
+    parentQ: THREE.Quaternion
+    deltaQ: THREE.Quaternion
+    targetQ: THREE.Quaternion
   } | null>(null)
   const normalized = useMemo(() => {
     const sourceBones: string[] = []
@@ -156,7 +164,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler() }
   }, [gltf.scene, gl])
   useEffect(() => {
-    const { skin, leftArm, rightArm, leftForearm, rightForearm } = normalized.rig
+    const { skin, leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand } = normalized.rig
     if (!skin || !leftArm || !rightArm) return
     const boundLeftArm = skin?.skeleton.bones.find(bone => bone.name === 'mixamorig:LeftArm_09')
     console.info('[SPIDERMAN LEFT ARM BIND CHECK]', boundLeftArm === leftArm)
@@ -174,9 +182,11 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     }
     armRestPose.current = {
       skin, left: leftArm, right: rightArm,
-      leftForearm, rightForearm,
+      leftForearm, rightForearm, leftHand, rightHand,
       leftRest: leftArm.quaternion.clone(), rightRest: rightArm.quaternion.clone(),
       leftForearmRest: leftForearm?.quaternion.clone(), rightForearmRest: rightForearm?.quaternion.clone(),
+      origin: new THREE.Vector3(), endpoint: new THREE.Vector3(), direction: new THREE.Vector3(), targetDirection: new THREE.Vector3(),
+      worldQ: new THREE.Quaternion(), parentQ: new THREE.Quaternion(), deltaQ: new THREE.Quaternion(), targetQ: new THREE.Quaternion(),
     }
     console.info('[SPIDERMAN ARM POSE ARMED]', { left: leftArm.name, right: rightArm.name, dropRadians: 1.05 })
   }, [normalized])
@@ -228,20 +238,37 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     if (armPose) {
       armPose.left.matrixAutoUpdate = true
       armPose.right.matrixAutoUpdate = true
-      armPose.left.quaternion.copy(armPose.leftRest).multiply(LEFT_ARM_DROP)
-      armPose.right.quaternion.copy(armPose.rightRest).multiply(RIGHT_ARM_DROP)
-      armPose.left.updateMatrixWorld(true)
-      armPose.right.updateMatrixWorld(true)
+      armPose.left.quaternion.copy(armPose.leftRest)
+      armPose.right.quaternion.copy(armPose.rightRest)
       if (armPose.leftForearm && armPose.leftForearmRest) {
         armPose.leftForearm.matrixAutoUpdate = true
-        armPose.leftForearm.quaternion.copy(armPose.leftForearmRest).multiply(LEFT_FOREARM_BEND)
-        armPose.leftForearm.updateMatrixWorld(true)
+        armPose.leftForearm.quaternion.copy(armPose.leftForearmRest)
       }
       if (armPose.rightForearm && armPose.rightForearmRest) {
         armPose.rightForearm.matrixAutoUpdate = true
-        armPose.rightForearm.quaternion.copy(armPose.rightForearmRest).multiply(RIGHT_FOREARM_BEND)
-        armPose.rightForearm.updateMatrixWorld(true)
+        armPose.rightForearm.quaternion.copy(armPose.rightForearmRest)
       }
+      normalized.obj.updateMatrixWorld(true)
+      const aimBone = (bone: THREE.Bone, child: THREE.Bone, x: number, y: number) => {
+        const parent = bone.parent
+        if (!parent) return
+        bone.getWorldPosition(armPose.origin)
+        child.getWorldPosition(armPose.endpoint)
+        armPose.direction.copy(armPose.endpoint).sub(armPose.origin).normalize()
+        armPose.targetDirection.set(x, y, 0.04).normalize()
+        armPose.deltaQ.setFromUnitVectors(armPose.direction, armPose.targetDirection)
+        bone.getWorldQuaternion(armPose.worldQ)
+        parent.getWorldQuaternion(armPose.parentQ)
+        armPose.targetQ.copy(armPose.deltaQ).multiply(armPose.worldQ)
+        armPose.parentQ.invert()
+        bone.quaternion.copy(armPose.parentQ.multiply(armPose.targetQ))
+        bone.updateMatrixWorld(true)
+      }
+      // Aim upper arms almost vertically, then bring the forearms gently inward toward the thighs.
+      if (armPose.leftForearm) aimBone(armPose.left, armPose.leftForearm, -0.08, -1)
+      if (armPose.leftForearm && armPose.leftHand) aimBone(armPose.leftForearm, armPose.leftHand, 0.17, -1)
+      if (armPose.rightForearm) aimBone(armPose.right, armPose.rightForearm, 0.08, -1)
+      if (armPose.rightForearm && armPose.rightHand) aimBone(armPose.rightForearm, armPose.rightHand, -0.17, -1)
       armPose.skin.skeleton.update()
     }
   })
