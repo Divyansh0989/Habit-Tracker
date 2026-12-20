@@ -38,42 +38,15 @@ function relaxPose(obj: THREE.Object3D) {
   const bones: THREE.Bone[] = []
   obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
   const find = (pattern: RegExp) => bones.find(b => pattern.test(b.name) && !/twist|deform|base/i.test(b.name))
-  const moveToward = (bone: THREE.Bone | undefined, child: THREE.Bone | undefined, direction: THREE.Vector3) => {
-    if (!bone || !child) return
-    obj.updateMatrixWorld(true)
-    const origin = bone.getWorldPosition(new THREE.Vector3())
-    const current = child.getWorldPosition(new THREE.Vector3()).sub(origin).normalize()
-    if (current.lengthSq() < 0.5) return
-    const world = bone.getWorldQuaternion(new THREE.Quaternion())
-    const parent = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion()
-    const delta = new THREE.Quaternion().setFromUnitVectors(current, direction.normalize())
-    bone.quaternion.copy(parent.invert().multiply(delta).multiply(world))
-    bone.updateMatrixWorld(true)
-  }
-  let posed = false
-  const matchedBones: string[] = []
-  for (const side of ['l', 'r'] as const) {
-    const sideName = side === 'l' ? 'left' : 'right'
-    const shoulder = find(new RegExp('^(shoulder_' + side + '|mixamorig:' + sideName + 'shoulder)', 'i'))
-    const upper = find(new RegExp('^(upperarm_' + side + '|' + side + 'upperarm|' + sideName + 'upperarm|shoulder_' + side + '|bip.*upperarm_' + side + '|mixamorig:' + sideName + 'arm)', 'i'))
-    const lower = find(new RegExp('^(lowerarm_' + side + '|forearm_' + side + '|' + side + 'forearm|' + sideName + 'forearm|bip.*forearm_' + side + '|mixamorig:' + sideName + 'forearm)', 'i'))
-    const hand = find(new RegExp('^(hand_' + side + '|mixamorig:' + sideName + 'hand)', 'i'))
-    if (!upper || !lower) continue
-    matchedBones.push(...(shoulder ? [shoulder.name] : []), upper.name, lower.name, ...(hand ? [hand.name] : []))
-    obj.updateMatrixWorld(true)
-    const a = upper.getWorldPosition(new THREE.Vector3())
-    const b = lower.getWorldPosition(new THREE.Vector3())
-    const sign = Math.sign(b.x - a.x) || (side === 'l' ? 1 : -1)
-    if (shoulder) moveToward(shoulder, upper, new THREE.Vector3(sign * 0.24, -0.97, 0.02))
-    moveToward(upper, lower, new THREE.Vector3(sign * 0.08, -1, 0.02))
-    moveToward(lower, hand, new THREE.Vector3(sign * 0.16, -1, side === 'l' ? 0.16 : 0.12))
-    posed = true
-  }
-  if (matchedBones.length) console.info('Spider-Man relaxed arm bones:', matchedBones.join(', '))
+  const leftArm = find(/^mixamorig:leftarm(?:_|$)/i) || find(/^(?:leftarm|upperarm_l|l_upperarm|bip.*upperarm_l)$/i)
+  const rightArm = find(/^mixamorig:rightarm(?:_|$)/i) || find(/^(?:rightarm|upperarm_r|r_upperarm|bip.*upperarm_r)$/i)
+  const leftForearm = find(/^mixamorig:leftforearm(?:_|$)/i) || find(/^(?:leftforearm|forearm_l|l_forearm)$/i)
+  const rightForearm = find(/^mixamorig:rightforearm(?:_|$)/i) || find(/^(?:rightforearm|forearm_r|r_forearm)$/i)
   const spine = find(/^spine_03/i)
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
-  return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
+  return { leftArm, rightArm, leftForearm, rightForearm,
+    spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
 }
 
 function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurrent, hovered }: {
@@ -89,6 +62,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   const gl = useThree(s => s.gl)
   const group = useRef<THREE.Group>(null)
   const smoothPointer = useRef({ x: 0, y: 0 })
+  const armRestPose = useRef<{ left: THREE.Quaternion; right: THREE.Quaternion } | null>(null)
   const { actions, names } = useAnimations(gltf.animations, group)
   const normalized = useMemo(() => {
     const sourceBones: string[] = []
@@ -141,7 +115,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       }
     })
     const rig = relaxPose(obj)
-    if (!rig.posed) console.info('No matching arm rig. Model nodes:', (() => { const names: string[] = []; obj.traverse(n => names.push(n.name)); return names })())
+    if (!rig.leftArm || !rig.rightArm) console.warn('[SPIDERMAN ARM RIG NOT FOUND]', { left: rig.leftArm?.name, right: rig.rightArm?.name })
     obj.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
@@ -165,6 +139,45 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       tracking,
       breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler() }
   }, [gltf.scene, gl])
+  useEffect(() => {
+    const { leftArm, rightArm, leftForearm, rightForearm } = normalized.rig
+    if (!leftArm || !rightArm) return
+    const logBone = (bone: THREE.Bone | undefined) => bone && ({
+      name: bone.name,
+      rotation: bone.rotation.toArray(),
+      quaternion: bone.quaternion.toArray(),
+    })
+    console.info('[SPIDERMAN ARM POSE INITIAL]', {
+      leftArm: logBone(leftArm), rightArm: logBone(rightArm),
+      leftForearm: logBone(leftForearm), rightForearm: logBone(rightForearm),
+    })
+    armRestPose.current = { left: leftArm.quaternion.clone(), right: rightArm.quaternion.clone() }
+
+    const applyWorldRotation = (bone: THREE.Bone, qWorld: THREE.Quaternion) => {
+      const parent = bone.parent
+      if (!parent) return
+      parent.updateWorldMatrix(true, false)
+      const parentWorldQ = parent.getWorldQuaternion(new THREE.Quaternion())
+      const currentWorldQ = bone.getWorldQuaternion(new THREE.Quaternion())
+      const targetWorldQ = qWorld.clone().multiply(currentWorldQ)
+      bone.quaternion.copy(parentWorldQ.invert().multiply(targetWorldQ))
+      bone.updateMatrixWorld(true)
+    }
+    normalized.obj.updateMatrixWorld(true)
+    const dropAngle = 0.72
+    const worldZ = new THREE.Vector3(0, 0, 1)
+    const leftDirection = leftForearm
+      ? leftForearm.getWorldPosition(new THREE.Vector3()).sub(leftArm.getWorldPosition(new THREE.Vector3()))
+      : new THREE.Vector3(-1, 0, 0)
+    const rightDirection = rightForearm
+      ? rightForearm.getWorldPosition(new THREE.Vector3()).sub(rightArm.getWorldPosition(new THREE.Vector3()))
+      : new THREE.Vector3(1, 0, 0)
+    // Opposite Z signs lower the left and right arms toward -Y from their mirrored A-pose directions.
+    applyWorldRotation(leftArm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(leftDirection.x || -1) * dropAngle))
+    applyWorldRotation(rightArm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(rightDirection.x || 1) * dropAngle))
+    normalized.obj.traverse(node => { if (node instanceof THREE.SkinnedMesh) node.skeleton.update() })
+    console.info('[SPIDERMAN ARM POSE APPLIED]', { leftArm: leftArm.name, rightArm: rightArm.name, dropAngle })
+  }, [normalized])
   useEffect(() => {
     window.dispatchEvent(new Event('chronos:stage-ready'))
   }, [normalized])
