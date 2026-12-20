@@ -118,6 +118,11 @@ export function Command({data,update,route,go}) {
   return <div className="spatial-deck" ref={deck}>
     <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
     <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={toggleWedge} route={route} go={go}/>
+    <div className="stage-title">
+      <span>PERSONAL OPERATING SYSTEM</span>
+      <h2>Chronos Atlas</h2>
+      <p>Command Centre</p>
+    </div>
     <div className="stage-calibration" aria-hidden="true">
       {['left','right'].map(side=><div className={'calibration-rail '+side} key={side}>
         {[0,25,50,75,100].map(n=><span key={n}>{String(n).padStart(2,'0')}</span>)}

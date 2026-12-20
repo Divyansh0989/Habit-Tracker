@@ -81,8 +81,22 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   const { actions, names } = useAnimations(gltf.animations, group)
   const normalized = useMemo(() => {
     const obj = clone(gltf.scene)
+    const lifted = new Map<THREE.Material, THREE.Material>()
+    const liftMaterial = (original: THREE.Material) => {
+      const existing = lifted.get(original)
+      if (existing) return existing
+      const material = original.clone()
+      if (material instanceof THREE.MeshStandardMaterial) {
+        material.envMapIntensity = 1.2
+        material.roughness = THREE.MathUtils.clamp(material.roughness, 0.3, 0.82)
+        material.metalness = Math.min(material.metalness, 0.35)
+      }
+      lifted.set(original, material)
+      return material
+    }
     obj.traverse(node => {
       if (node instanceof THREE.Mesh) {
+        node.material = Array.isArray(node.material) ? node.material.map(liftMaterial) : liftMaterial(node.material)
         const materials = Array.isArray(node.material) ? node.material : [node.material]
         if (materials.every(material => material.name === 'Transparent')) node.visible = false
         node.frustumCulled = false
@@ -119,6 +133,14 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler(),
       scale: size.y > 0 ? HERO_HEIGHT / size.y : 1, offset: [-center.x, -box.min.y, -center.z] as [number, number, number] }
   }, [gltf.scene, gl])
+  useEffect(() => () => {
+    normalized.obj.traverse(node => {
+      if (node instanceof THREE.Mesh) {
+        const materials = Array.isArray(node.material) ? node.material : [node.material]
+        materials.forEach(material => material.dispose())
+      }
+    })
+  }, [normalized])
   useEffect(() => {
     if (reduced || !names.length) return
     const action = actions[names[0]]
@@ -128,13 +150,13 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   useFrame(({ clock }, delta) => {
     if (!group.current || scrollCurrent.current >= 0.96) return
     const smooth = smoothPointer.current
-    smooth.x += (pointer.current.x - smooth.x) * 0.06
-    smooth.y += (pointer.current.y - smooth.y) * 0.06
+    smooth.x = pointer.current.x
+    smooth.y = pointer.current.y
     const hasTracking = normalized.tracking.length > 0
-    const target = reduced ? 0 : smooth.x * (hasTracking ? 0.08 : 0.28)
+    const target = reduced || hasTracking ? 0 : smooth.x * 0.38
     const scroll = scrollCurrent.current
     if (anchor.current) anchor.current.position.y = -1.33 - 0.7 * scroll
-    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target + 0.5 * scroll, 4, delta)
+    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target + 0.5 * scroll, 14, delta)
     group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, focusRunning ? 0.045 : 0, 4, delta)
     const { spine, head } = normalized.rig
     if (spine && normalized.restSpine) {
@@ -146,14 +168,16 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       const elapsed = performance.now() - reaction.current
       const nod = !reduced && elapsed < 650 ? Math.sin(elapsed / 650 * Math.PI) * 0.12 : 0
       for (const track of normalized.tracking) {
-        const weight = normalized.tracking.length === 1 ? 1 : track.bone === head ? 0.65 : 0.35
-        normalized.turnEuler.set(nod + (reduced ? 0 : -smooth.y * 0.28 * weight), reduced ? 0 : smooth.x * 0.55 * weight, 0)
+        const isHead = track.bone === head
+        const pitch = isHead ? 0.32 : 0.16
+        const yaw = isHead ? 0.68 : 0.32
+        normalized.turnEuler.set(nod + (reduced ? 0 : -smooth.y * pitch), reduced ? 0 : smooth.x * yaw, 0)
         normalized.turn.setFromEuler(normalized.turnEuler)
         track.target.copy(track.inverse).multiply(normalized.turn).multiply(track.parent).multiply(track.rest)
-        track.bone.quaternion.slerp(track.target, 1 - Math.pow(0.92, delta * 60))
+        track.bone.quaternion.slerp(track.target, reduced ? 1 : 1 - Math.exp(-14 * delta))
       }
     } else if (!reduced) {
-      group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.28, 4, delta)
+      group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.18, 14, delta)
     }
   })
   return <group ref={anchor} position={[0, -1.33, 0]}><group ref={group}>
@@ -169,27 +193,27 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
 }
 
 function Lights({ focusRunning, reduced, hovered }: { focusRunning: boolean; reduced: boolean; hovered: React.RefObject<boolean> }) {
-  const rim = useRef<THREE.DirectionalLight>(null)
+  const rim = useRef<THREE.PointLight>(null)
   const bounce = useRef<THREE.PointLight>(null)
-  const ambient = useRef<THREE.AmbientLight>(null)
+  const ambient = useRef<THREE.HemisphereLight>(null)
   const colors = useMemo(() => ({ cyan: new THREE.Color('#4ECDC4'), amber: new THREE.Color('#E5A93C') }), [])
   useFrame((_, delta) => {
     const blend = reduced ? 1 : 1 - Math.exp(-3 * delta)
     if (rim.current) {
       rim.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
-      rim.current.intensity = THREE.MathUtils.lerp(rim.current.intensity, hovered.current ? 5.8 : 5, blend)
+      rim.current.intensity = THREE.MathUtils.lerp(rim.current.intensity, hovered.current ? 6.8 : 6, blend)
     }
     if (bounce.current) {
       bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, blend)
       bounce.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
     }
-    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 0.28 : 0.45, blend)
+    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 1.3 : 1.45, blend)
   })
   return <>
-    <ambientLight ref={ambient} color="#5B7387" intensity={0.45} />
-    <directionalLight color="#FFF2DA" intensity={2} position={[2.2, 4.2, 3.5]} />
-    <directionalLight ref={rim} color="#4ECDC4" intensity={5} position={[-3.2, 3, -2.6]} />
-    <directionalLight color="#E5A93C" intensity={3.8} position={[3.4, 2, -2.2]} />
+    <hemisphereLight ref={ambient} color="#DCEEFF" groundColor="#2A1F14" intensity={1.45} />
+    <directionalLight color="#FFFFFF" intensity={3.4} position={[1.8, 3.8, 5.2]} />
+    <pointLight ref={rim} color="#4ECDC4" intensity={6} position={[-3.2, 2.8, -2.5]} />
+    <pointLight color="#E5A93C" intensity={4.5} position={[3.2, 2.2, -2.2]} />
     <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
   </>
 }
@@ -526,6 +550,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
     <div className="stage-canvas-wrap" ref={wrapper}>
     <StageBoundary fallback={fallback}>
       <Canvas camera={{ position: [0, 1.45, 5.1], fov: 37 }} dpr={[1.25, 2]} shadows={false}
+        onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.32 }}
         frameloop={reduced || paused ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
         <ScrollMotion current={scrollCurrent} wrapper={wrapper} hud={hud} reduced={reduced} />

@@ -37,8 +37,8 @@ export function useCommandChoreography(root) {
         transition.to(state, { value: 1, duration: 1, ease: 'none', onUpdate: sync }, 0)
         // On small screens chips sit in the document flow and remain available.
         if (window.matchMedia('(min-width: 768px)').matches) {
-          transition.to('.telemetry-chip.left', { x: -36, y: -24, autoAlpha: 0, duration: 0.45, ease: 'none' }, 0)
-          transition.to('.telemetry-chip.right', { x: 36, y: -24, autoAlpha: 0, duration: 0.45, ease: 'none' }, 0)
+          transition.to('.telemetry-chip.left', { x: -36, y: -24, '--chip-fade': 0, visibility: 'hidden', duration: 0.45, ease: 'none' }, 0)
+          transition.to('.telemetry-chip.right', { x: 36, y: -24, '--chip-fade': 0, visibility: 'hidden', duration: 0.45, ease: 'none' }, 0)
         }
         gsap.fromTo('.deck-beam', { scaleX: 0 }, {
           scaleX: 1, transformOrigin: 'left center', ease: 'none',
