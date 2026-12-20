@@ -152,11 +152,14 @@ function Model({ reduced, pointer, reaction, onSelect, hovered }: {
     smooth.x = pointer.current.x
     smooth.y = pointer.current.y
     const hasTracking = normalized.tracking.length > 0
-    const target = reduced || hasTracking ? 0 : smooth.x * 0.38
-    group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target, 14, delta)
-    group.current.rotation.x = 0
+    const blend = reduced ? 1 : 1 - Math.exp(-12 * delta)
+    const targetYaw = !reduced && !hasTracking ? smooth.x * 0.22 : 0
+    const targetPitch = !reduced && !hasTracking ? -smooth.y * 0.08 : 0
+    group.current.rotation.y = THREE.MathUtils.lerp(group.current.rotation.y, MODEL_Y_ROTATION + targetYaw, blend)
+    group.current.rotation.x = THREE.MathUtils.lerp(group.current.rotation.x, targetPitch, blend)
     const { head } = normalized.rig
     const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.015
+    if (!hasTracking) group.current.scale.setScalar(1 + breath * 0.12)
     for (const pose of normalized.rig.breathingBones) {
       normalized.breathRotation.setFromAxisAngle(normalized.breathAxis, breath / Math.max(normalized.rig.breathingBones.length, 1))
       pose.bone.quaternion.copy(pose.restQuaternion).multiply(normalized.breathRotation)
