@@ -20,6 +20,9 @@ export function AudioMemoryDeck({ nodes, hovered }) {
   const track = musicTracks[index]
   const ready = available.includes(track.filePath) && !failed
   const pendingPlay = useRef(false)
+  const publishPlayback = (isPlaying, trackIndex = index) => {
+    window.dispatchEvent(new CustomEvent('chronos:memory-play-state', { detail: { playing: isPlaying, trackIndex } }))
+  }
   useEffect(() => {
     const el = audio.current
     if (!el) return
@@ -71,8 +74,8 @@ export function AudioMemoryDeck({ nodes, hovered }) {
       {ready && <audio key={track.id} ref={audio} src={track.filePath} preload="metadata"
         onLoadedMetadata={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}
         onTimeUpdate={e=>setPosition(e.currentTarget.currentTime)}
-        onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
-        onEnded={()=>{setPlaying(false);setPosition(0)}} onError={()=>{setFailed(true);setPlaying(false)}} />}
+        onPlay={()=>{setPlaying(true);publishPlayback(true)}} onPause={()=>{setPlaying(false);publishPlayback(false)}}
+        onEnded={()=>{setPlaying(false);publishPlayback(false);setPosition(0)}} onError={()=>{setFailed(true);setPlaying(false);publishPlayback(false)}} />}
       <div className="pill-track"><span className={'equalizer'+(playing?' playing':'')} aria-hidden="true"><i/><i/><i/><i/></span><strong>{track.title}</strong></div>
       <div className="pill-controls"><button aria-label="Previous track" onClick={()=>select(index-1,playing)}>‹</button>
         <button className="pill-play" aria-label={playing?'Pause':'Play'} disabled={!ready} onClick={toggle}>{playing?'Ⅱ':'▶'}</button>

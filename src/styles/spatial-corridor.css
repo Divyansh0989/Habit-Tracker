@@ -4,6 +4,7 @@
 }
 .spatial-deck > .deck-scene .spiderman-stage{position:absolute;inset:0;width:100%;height:100%}
 .spatial-deck > .deck-scene .stage-canvas-wrap{opacity:1;visibility:visible;pointer-events:auto}
+.stage-corner-filaments{position:absolute;inset:0;width:100%;height:100%;z-index:2;opacity:.1;pointer-events:none}
 .spatial-deck .archive-lower-deck{
  position:relative;z-index:2;display:block;background:transparent;border:0;
  padding:3rem clamp(24px,3.5vw,72px) 6rem;pointer-events:none

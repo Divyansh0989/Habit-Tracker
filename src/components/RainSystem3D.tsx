@@ -71,6 +71,8 @@ export function RainSystem3D({ reduced }: { reduced: boolean }) {
 
 export function DaisRainRipples({ reduced, planeOffset = 0.008 }: { reduced: boolean; planeOffset?: number }) {
   const mesh = useRef<THREE.InstancedMesh>(null)
+  const material = useRef<THREE.MeshBasicMaterial>(null)
+  const playingFirstLeap = useRef(false)
   const ripples = useMemo(() => {
     const random = makeNoise(917)
     const drops = Array.from({ length: 8 }, (_, i) => ({
@@ -86,16 +88,25 @@ export function DaisRainRipples({ reduced, planeOffset = 0.008 }: { reduced: boo
     return { drops, relocate, matrix: new THREE.Object3D(), color: new THREE.Color(),
       cyan: new THREE.Color('#4ECDC4'), amber: new THREE.Color('#E5A93C') }
   }, [])
+  useEffect(() => {
+    const onPlayback = (event: Event) => {
+      const detail = (event as CustomEvent<{ playing: boolean; trackIndex: number }>).detail
+      playingFirstLeap.current = !!detail?.playing && detail.trackIndex === 0
+    }
+    window.addEventListener('chronos:memory-play-state', onPlayback)
+    return () => window.removeEventListener('chronos:memory-play-state', onPlayback)
+  }, [])
   useFrame((_, delta) => {
     if (!mesh.current) return
+    if (material.current) material.current.opacity = playingFirstLeap.current ? 0.48 : 0.35
     for (let i = 0; i < ripples.drops.length; i++) {
       const drop = ripples.drops[i]
-      if (!reduced) drop.phase += Math.min(delta, 0.05) / drop.life
+      if (!reduced) drop.phase += Math.min(delta, 0.05) / drop.life * (playingFirstLeap.current ? 1.35 : 1)
       if (drop.phase >= 1) {
         drop.phase %= 1
         ripples.relocate(drop)
       }
-      const radius = 0.025 + drop.phase * 0.16
+      const radius = 0.025 + drop.phase * (playingFirstLeap.current ? 0.21 : 0.16)
       ripples.matrix.position.set(drop.x, drop.y, planeOffset)
       ripples.matrix.scale.setScalar(radius)
       ripples.matrix.updateMatrix()
@@ -108,7 +119,7 @@ export function DaisRainRipples({ reduced, planeOffset = 0.008 }: { reduced: boo
   })
   return <instancedMesh ref={mesh} args={[undefined, undefined, 8]} frustumCulled={false}>
     <ringGeometry args={[0.94, 1, 32]} />
-    <meshBasicMaterial transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
+    <meshBasicMaterial ref={material} transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
   </instancedMesh>
 }
 

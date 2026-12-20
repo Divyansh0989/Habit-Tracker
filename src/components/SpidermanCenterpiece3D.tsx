@@ -221,6 +221,8 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
     <pointLight color="#FFE4B5" intensity={3.8} distance={9} position={[3.8, 1.2, 2.8]} />
     <pointLight ref={rim} color="#4ECDC4" intensity={5.2} position={[-3.2, 3, -3]} />
     <pointLight color="#E5A93C" intensity={4.2} position={[3.2, 2.4, -2.6]} />
+    <pointLight color="#4B83D1" intensity={1.25} distance={8} position={[-2.2, 2.1, -1.6]} />
+    <pointLight color="#B94153" intensity={1.15} distance={8} position={[2.2, 2.0, -1.8]} />
     <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
   </>
 }
@@ -492,6 +494,12 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
       </Canvas>
     </StageBoundary>
     </div>
+    <svg className="stage-corner-filaments" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke="rgba(190,205,218,.75)" strokeWidth="1">
+        <path d="M0 0H190 M0 0V142 M0 0L190 142 M0 38L145 142 M38 0L190 114 M0 82L108 142" />
+        <path d="M1440 0H1250 M1440 0V142 M1440 0L1250 142 M1440 38L1295 142 M1402 0L1250 114 M1440 82L1332 142" />
+      </g>
+    </svg>
     <AudioMemoryDeck nodes={musicNodes} hovered={musicHovered} />
     <QuoteOverlay nodes={quoteNodes} mobileNodes={mobileQuoteNodes} />
     <div className="stage-caption" ref={caption} aria-live="polite">{month + " · Drag to orbit · Select a day ring"}</div>
