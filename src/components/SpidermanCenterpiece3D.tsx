@@ -72,9 +72,12 @@ function Model({ reduced, pointer, reaction, onSelect, hovered }: {
       if (existing) return existing
       const material = original.clone()
       if (material instanceof THREE.MeshStandardMaterial) {
-        material.envMapIntensity = 1.2
-        material.roughness = THREE.MathUtils.clamp(material.roughness, 0.3, 0.82)
-        material.metalness = Math.min(material.metalness, 0.35)
+        // Treat the imported suit as satin fabric so it keeps its albedo under
+        // the studio lights instead of going dark like polished metal.
+        material.envMapIntensity = 1.45
+        material.roughness = THREE.MathUtils.clamp(material.roughness, 0.56, 0.76)
+        material.metalness = 0.08
+        material.color.multiplyScalar(1.12)
       }
       lifted.set(original, material)
       return material
@@ -208,13 +211,16 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
       bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, blend)
       bounce.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
     }
-    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 1.3 : 1.45, blend)
+    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 1.15 : 1.25, blend)
   })
   return <>
-    <hemisphereLight ref={ambient} color="#DCEEFF" groundColor="#2A1F14" intensity={1.45} />
-    <directionalLight color="#FFFFFF" intensity={3.4} position={[1.8, 3.8, 5.2]} />
-    <pointLight ref={rim} color="#4ECDC4" intensity={6} position={[-3.2, 2.8, -2.5]} />
-    <pointLight color="#E5A93C" intensity={4.5} position={[3.2, 2.2, -2.2]} />
+    <ambientLight color="#EAF2FF" intensity={0.55} />
+    <hemisphereLight ref={ambient} color="#E6F3FF" groundColor="#2B394B" intensity={1.25} />
+    <directionalLight color="#FFFFFF" intensity={2.55} position={[1.4, 4.2, 6.2]} />
+    <pointLight color="#C9F5F2" intensity={3.8} distance={9} position={[-3.8, 1.2, 2.8]} />
+    <pointLight color="#FFE4B5" intensity={3.8} distance={9} position={[3.8, 1.2, 2.8]} />
+    <pointLight ref={rim} color="#4ECDC4" intensity={5.2} position={[-3.2, 3, -3]} />
+    <pointLight color="#E5A93C" intensity={4.2} position={[3.2, 2.4, -2.6]} />
     <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
   </>
 }
@@ -472,7 +478,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
     <div className="stage-canvas-wrap">
     <StageBoundary fallback={fallback}>
       <Canvas camera={{ position: [0, 1.45, 5.1], fov: 37 }} dpr={[1.25, 2]} shadows={false}
-        onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.32 }}
+        onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.24 }}
         frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
         <ScrollMotion current={scrollCurrent} reduced={reduced} />
