@@ -22,10 +22,10 @@ max_z = max(point.z for point in world_vertices)
 height = max_z - min_z
 if height <= 0:
     raise RuntimeError("Spider-Man mesh has no measurable height")
-neck_cut_z = min_z + height * 0.84
+neck_cut_z = min_z + height * 0.865
 above_cut = sum(1 for point in world_vertices if point.z >= neck_cut_z)
 print(f"Character bounds Z: {min_z:.6f} .. {max_z:.6f} (height {height:.6f})")
-print(f"Neck cut at 84%: z={neck_cut_z:.6f}; selected vertices={above_cut}/{len(world_vertices)}")
+print(f"Neck cut at 86.5%: z={neck_cut_z:.6f}; selected vertices={above_cut}/{len(world_vertices)}")
 
 # Join the character meshes so separate eye lenses, rims and mask-shell pieces
 # are selected together as one head region.

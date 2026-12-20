@@ -130,10 +130,11 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen }: {
     const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.0018
     group.current.scale.setScalar(1 + breath)
     if (headRef.current) {
-      const lookX = reduced ? 0 : THREE.MathUtils.clamp(pointer.current.x, -1, 1) * 0.28
-      const lookY = reduced ? 0 : -THREE.MathUtils.clamp(pointer.current.y, -1, 1) * 0.12
-      headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, headRest.current.y + lookX, reduced ? 1 : 0.08)
-      headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, headRest.current.x + lookY, reduced ? 1 : 0.08)
+      const lookX = reduced ? 0 : THREE.MathUtils.clamp(pointer.current.x, -1, 1) * 0.42
+      const lookY = reduced ? 0 : -THREE.MathUtils.clamp(pointer.current.y, -1, 1) * 0.18
+      const speed = reduced ? 1 : 1 - Math.exp(-14 * delta)
+      headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, headRest.current.y + lookX, speed)
+      headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, headRest.current.x + lookY, speed)
       headRef.current.rotation.z = headRest.current.z
     }
     normalized.leftWristWorld.copy(normalized.leftWristLocal)
