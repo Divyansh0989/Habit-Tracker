@@ -40,12 +40,13 @@ function relaxPose(obj: THREE.Object3D) {
   const bones: THREE.Bone[] = skin?.skeleton.bones ?? []
   if (!bones.length) obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
   const find = (pattern: RegExp) => bones.find(b => pattern.test(b.name) && !/twist|deform|base/i.test(b.name))
-  const leftArm = find(/^mixamorig:leftarm(?:_|$)/i) || find(/^(?:leftarm|upperarm_l|l_upperarm|bip.*upperarm_l)$/i)
-  const rightArm = find(/^mixamorig:rightarm(?:_|$)/i) || find(/^(?:rightarm|upperarm_r|r_upperarm|bip.*upperarm_r)$/i)
-  const leftForearm = find(/^mixamorig:leftforearm(?:_|$)/i) || find(/^(?:leftforearm|forearm_l|l_forearm)$/i)
-  const rightForearm = find(/^mixamorig:rightforearm(?:_|$)/i) || find(/^(?:rightforearm|forearm_r|r_forearm)$/i)
-  const leftHand = find(/^mixamorig:lefthand(?:_|$)/i) || find(/^(?:lefthand|hand_l|l_hand)$/i)
-  const rightHand = find(/^mixamorig:righthand(?:_|$)/i) || find(/^(?:righthand|hand_r|r_hand)$/i)
+  // GLTFLoader normalizes the source `mixamorig:LeftArm` names to `mixamorigLeftArm`.
+  const leftArm = find(/^mixamorig:?leftarm(?:_|$)/i) || find(/^(?:leftarm|upperarm_l|l_upperarm|bip.*upperarm_l)$/i)
+  const rightArm = find(/^mixamorig:?rightarm(?:_|$)/i) || find(/^(?:rightarm|upperarm_r|r_upperarm|bip.*upperarm_r)$/i)
+  const leftForearm = find(/^mixamorig:?leftforearm(?:_|$)/i) || find(/^(?:leftforearm|forearm_l|l_forearm)$/i)
+  const rightForearm = find(/^mixamorig:?rightforearm(?:_|$)/i) || find(/^(?:rightforearm|forearm_r|r_forearm)$/i)
+  const leftHand = find(/^mixamorig:?lefthand(?:_|$)/i) || find(/^(?:lefthand|hand_l|l_hand)$/i)
+  const rightHand = find(/^mixamorig:?righthand(?:_|$)/i) || find(/^(?:righthand|hand_r|r_hand)$/i)
   const spine = find(/^spine_03/i)
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
@@ -166,7 +167,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   useEffect(() => {
     const { skin, leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand } = normalized.rig
     if (!skin || !leftArm || !rightArm) return
-    const boundLeftArm = skin?.skeleton.bones.find(bone => bone.name === 'mixamorig:LeftArm_09')
+    const boundLeftArm = skin.skeleton.bones.find(bone => /^mixamorig:?leftarm_09$/i.test(bone.name))
     console.info('[SPIDERMAN LEFT ARM BIND CHECK]', boundLeftArm === leftArm)
     const logBone = (bone: THREE.Bone | undefined) => bone && ({
       name: bone.name,
