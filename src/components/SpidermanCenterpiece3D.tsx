@@ -15,7 +15,8 @@ import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
 const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
-const HERO_HEIGHT = 4.75
+const HERO_HEIGHT = 4.65
+const DAIS_TOP_Y = -1.5
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -51,9 +52,10 @@ function relaxPose(obj: THREE.Object3D) {
   }
   let posed = false
   for (const side of ['l', 'r'] as const) {
-    const upper = find(new RegExp('^(upperarm_' + side + '|(?:left|right)upperarm)', 'i'))
-    const lower = find(new RegExp('^(lowerarm_' + side + '|forearm_' + side + '|(?:left|right)forearm)', 'i'))
-    const hand = find(new RegExp('^hand_' + side, 'i'))
+    const sideName = side === 'l' ? 'left' : 'right'
+    const upper = find(new RegExp('^(upperarm_' + side + '|' + sideName + 'upperarm|mixamorig:' + sideName + 'arm)', 'i'))
+    const lower = find(new RegExp('^(lowerarm_' + side + '|forearm_' + side + '|' + sideName + 'forearm|mixamorig:' + sideName + 'forearm)', 'i'))
+    const hand = find(new RegExp('^(hand_' + side + '|mixamorig:' + sideName + 'hand)', 'i'))
     if (!upper || !lower) continue
     obj.updateMatrixWorld(true)
     const a = upper.getWorldPosition(new THREE.Vector3())
@@ -66,8 +68,7 @@ function relaxPose(obj: THREE.Object3D) {
   const spine = find(/^spine_03/i)
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
-  const pelvis = find(/^(pelvis|hips)/i)
-  return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck, pelvis }
+  return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
 }
 
 function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurrent, hovered }: {
@@ -82,7 +83,6 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   const gltf = useGLTF(MODEL_URL)
   const gl = useThree(s => s.gl)
   const group = useRef<THREE.Group>(null)
-  const anchor = useRef<THREE.Group>(null)
   const smoothPointer = useRef({ x: 0, y: 0 })
   const { actions, names } = useAnimations(gltf.animations, group)
   const normalized = useMemo(() => {
@@ -94,9 +94,9 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       const material = original.clone()
       if (material instanceof THREE.MeshStandardMaterial) {
         material.envMapIntensity = 1.2
-        material.roughness = Math.max(material.roughness ?? 0.5, 0.72)
-        if (material.normalMap) material.normalScale.set(0.35, 0.35)
-        material.metalness = Math.min(material.metalness, 0.35)
+        material.roughness = Math.max(material.roughness ?? 0.55, 0.62)
+        material.transparent = false
+        material.depthWrite = true
       }
       lifted.set(original, material)
       return material
@@ -128,40 +128,16 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     obj.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
-    const center = box.getCenter(new THREE.Vector3())
-    const minY = box.min.y + size.y * 0.41
-    const maxY = box.min.y + size.y * 0.52
-    const maxAbsX = size.x * 0.17
-    const frontZThreshold = center.z + size.z * 0.025
-    const flattenStrength = 0.58
-    const vertexWorld = new THREE.Vector3()
-    const worldToLocal = new THREE.Matrix4()
-    obj.traverse(node => {
-      if (!(node instanceof THREE.Mesh) || !node.geometry?.attributes?.position) return
-      // GLTFLoader caches source geometries; isolate this model before editing vertices.
-      node.geometry = node.geometry.clone()
-      const position = node.geometry.attributes.position
-      worldToLocal.copy(node.matrixWorld).invert()
-      let modified = false
-      for (let i = 0; i < position.count; i++) {
-        vertexWorld.fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld)
-        const dy = (vertexWorld.y - (minY + maxY) * 0.5) / ((maxY - minY) * 0.5)
-        const dx = (vertexWorld.x - center.x) / maxAbsX
-        const dist = Math.sqrt(dx * dx + dy * dy)
-        if (dist >= 1 || vertexWorld.z <= frontZThreshold) continue
-        const weight = 0.5 * (1 + Math.cos(dist * Math.PI))
-        vertexWorld.z = THREE.MathUtils.lerp(vertexWorld.z, frontZThreshold, weight * flattenStrength)
-        vertexWorld.applyMatrix4(worldToLocal)
-        position.setXYZ(i, vertexWorld.x, vertexWorld.y, vertexWorld.z)
-        modified = true
-      }
-      if (modified) {
-        position.needsUpdate = true
-        // Preserve the GLB's authored smooth normals to avoid introducing a shading seam.
-        node.geometry.computeBoundingBox()
-        node.geometry.computeBoundingSphere()
-      }
-    })
+    const scale = HERO_HEIGHT / Math.max(size.y, 0.001)
+    obj.scale.setScalar(scale)
+    obj.updateMatrixWorld(true)
+    const scaledBox = new THREE.Box3().setFromObject(obj)
+    const scaledCenter = scaledBox.getCenter(new THREE.Vector3())
+    obj.position.x -= scaledCenter.x
+    obj.position.z -= scaledCenter.z
+    // The outer group pivots at the dais; place the model's boot plane at its origin.
+    obj.position.y -= scaledBox.min.y
+    obj.updateMatrixWorld(true)
     const restSpine = rig.spine?.quaternion.clone()
     const restHead = rig.head?.quaternion.clone()
     const tracking = [rig.head, rig.neck].filter((bone): bone is THREE.Bone => !!bone).map(bone => {
@@ -170,8 +146,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     })
     return { obj, rig, restSpine, restHead, breath: new THREE.Quaternion(), turn: new THREE.Quaternion(),
       tracking,
-      breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler(),
-      scale: size.y > 0 ? HERO_HEIGHT / size.y : 1, offset: [-center.x, -box.min.y, -center.z] as [number, number, number] }
+      breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler() }
   }, [gltf.scene, gl])
   useEffect(() => {
     window.dispatchEvent(new Event('chronos:stage-ready'))
@@ -198,7 +173,6 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     const hasTracking = normalized.tracking.length > 0
     const target = reduced || hasTracking ? 0 : smooth.x * 0.38
     const scroll = scrollCurrent.current
-    if (anchor.current) anchor.current.position.y = -1.5
     group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target + 0.18 * scroll, 14, delta)
     group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, focusRunning ? 0.045 : 0, 4, delta)
     const { spine, head } = normalized.rig
@@ -212,19 +186,20 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       const nod = !reduced && elapsed < 650 ? Math.sin(elapsed / 650 * Math.PI) * 0.12 : 0
       for (const track of normalized.tracking) {
         const isHead = track.bone === head
-        const pitch = isHead ? 0.32 : 0.16
-        const yaw = isHead ? 0.68 : 0.32
+        const pitch = isHead ? 0.12 : 0.05
+        const yaw = isHead ? 0.32 : 0.14
         normalized.turnEuler.set(nod + (reduced ? 0 : -smooth.y * pitch), reduced ? 0 : smooth.x * yaw, 0)
         normalized.turn.setFromEuler(normalized.turnEuler)
         track.target.copy(track.inverse).multiply(normalized.turn).multiply(track.parent).multiply(track.rest)
         track.bone.quaternion.slerp(track.target, reduced ? 1 : 1 - Math.exp(-14 * delta))
       }
     } else if (!reduced) {
-      group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.18, 14, delta)
+      group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.12, 14, delta)
+      group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + smooth.x * 0.32 + 0.18 * scroll, 14, delta)
     }
   })
-  return <group ref={anchor} position={[0, -1.5, 0]}><group ref={group}>
-    <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
+  return <group ref={group} position={[0, DAIS_TOP_Y, 0]}>
+    <primitive object={normalized.obj} />
     <mesh position={[0, HERO_HEIGHT / 2, 0]}
       onPointerOver={e => { e.stopPropagation(); hovered.current = true; gl.domElement.style.cursor = 'pointer' }}
       onPointerOut={() => { hovered.current = false; gl.domElement.style.cursor = '' }}
@@ -232,7 +207,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       <capsuleGeometry args={[0.48, HERO_HEIGHT - 0.96, 4, 8]} />
       <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
     </mesh>
-  </group></group>
+  </group>
 }
 
 function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: boolean; reduced: boolean; hovered: React.RefObject<boolean>; reaction: React.RefObject<number> }) {
