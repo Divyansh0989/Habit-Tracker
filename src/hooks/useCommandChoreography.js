@@ -15,17 +15,18 @@ export function useCommandChoreography(root) {
     const smooth = n => n * n * (3 - 2 * n)
     const sync = () => {
       const p = getCommandScrollProgress()
-      const overview = media.matches ? Number(p < 0.45) : 1 - smooth(clamp((p - 0.28) / 0.17))
+      const overview = media.matches ? Number(p < 0.36) : 1 - smooth(clamp((p - 0.24) / 0.12))
       const audio = media.matches
-        ? Number(p >= 0.45 && p < 0.7)
-        : smooth(clamp((p - 0.45) / 0.08)) * (1 - smooth(clamp((p - 0.62) / 0.08)))
+        ? Number(p >= 0.38 && p < 0.92)
+        : p < 0.38 ? 0 : p < 0.5 ? smooth(clamp((p - 0.38) / 0.12))
+          : p < 0.8 ? 1 : 1 - smooth(clamp((p - 0.8) / 0.12))
       const pageRange = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
       const depth = clamp(window.scrollY / pageRange)
       const depthLabel = element.querySelector('.scroll-depth')
       if (depthLabel) depthLabel.textContent = String(Math.round(depth * 100)).padStart(2, '0') + '%'
-      const cueFade = media.matches ? Number(p < 0.95) : 1 - smooth(clamp((p - 0.42) / 0.3))
+      const cueFade = 1
       element.style.setProperty('--cue-fade', String(cueFade))
-      const headingFade = media.matches ? 1 : smooth(clamp((p - 0.1) / 0.15))
+      const headingFade = media.matches ? 1 : smooth(clamp((p - 0.92) / 0.08))
       element.style.setProperty('--heading-fade', String(headingFade))
       const cue = element.querySelector('.stage-scroll-cue')
       if (cue) cue.inert = cueFade < 0.5
@@ -37,7 +38,15 @@ export function useCommandChoreography(root) {
       element.style.setProperty('--rail-progress', String(p))
       const overviewNode = element.querySelector('.beat-overview')
       const audioNode = element.querySelector('.music-orbit-overlay')
-      if (overviewNode) overviewNode.inert = overview < 0.5
+      if (overviewNode) {
+        const visible = overview > 0.001
+        const active = overview >= 0.5
+        overviewNode.style.opacity = String(overview)
+        overviewNode.style.visibility = visible ? 'visible' : 'hidden'
+        overviewNode.style.pointerEvents = active ? 'auto' : 'none'
+        overviewNode.inert = !active
+        overviewNode.setAttribute('aria-hidden', String(!active))
+      }
       if (audioNode) {
         const active = audio >= 0.5
         const visible = audio > 0.001
@@ -46,6 +55,13 @@ export function useCommandChoreography(root) {
         audioNode.style.pointerEvents = active ? 'auto' : 'none'
         audioNode.inert = !active
         audioNode.setAttribute('aria-hidden', String(!active))
+      }
+      const beatReadout = element.querySelector('.beat-readout')
+      if (beatReadout) {
+        let beat = p < 0.38 ? 'BEAT 01' : p < 0.92 ? 'BEAT 02' : 'BEAT 03'
+        const tracker = element.querySelector('#habit-tracker')
+        if (p >= 0.92 && tracker?.getBoundingClientRect().top < window.innerHeight * 0.7) beat = 'BEAT 04'
+        beatReadout.textContent = beat
       }
     }
     const refresh = () => {

@@ -54,7 +54,10 @@ function getActiveStreak(habits, edits, now = new Date()) {
   })) }
 }
 function jumpToMusic() {
-  window.scrollTo({top:Math.max(1,window.innerHeight)*0.42,
+  const stage = document.getElementById('command-stage')
+  if (!stage) return
+  const maxScroll = Math.max(stage.offsetHeight - window.innerHeight, 1)
+  window.scrollTo({top:stage.offsetTop + maxScroll * 0.62,
     behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 }
 
@@ -184,11 +187,11 @@ export function Command({data,update,route,go}) {
       <button onClick={()=>scrollToDeck('habits-rankings')}>Habits &amp; Rankings</button>
     </div>
     </div>
-    <button className="stage-scroll-cue" onClick={()=>scrollToDeck('habits-rankings')} aria-label="Scroll to Habits and Rankings">
-      <span>SCROLL ↓ <b>BEAT 01 — 04</b></span><i className="scroll-chevron" aria-hidden="true"/><strong className="scroll-depth">00%</strong>
-    </button>
     </div>
     </section>
+    <button className="stage-scroll-cue" onClick={()=>scrollToDeck('habits-rankings')} aria-label="Scroll to Habits and Rankings">
+      <span>SCROLL ↓ <b className="beat-readout">BEAT 01</b></span><i className="scroll-chevron" aria-hidden="true"/><strong className="scroll-depth">00%</strong>
+    </button>
     <dialog ref={dialog} className={'deck-inspector '+(['reading','schedule'].includes(inspector)?'from-right':'from-left')} onCancel={e=>{e.preventDefault();setInspector(null)}} onClose={()=>setInspector(null)}
       onClick={e=>{if(e.target===e.currentTarget)setInspector(null)}} aria-labelledby="inspector-title">
       <div className="inspector-content"><header className="inspector-head"><div><small>CHRONOS / INSPECTOR</small><h2 id="inspector-title">{labels[inspector]||'Inspector'}</h2></div><button onClick={()=>setInspector(null)} aria-label="Close inspector">Close ×</button></header>

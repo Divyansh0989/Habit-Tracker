@@ -50,7 +50,7 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
     const y = 1 - 2 * (i + 0.5) / HERO_QUOTES.length
     const r = Math.sqrt(1 - y * y)
     const angle = i * Math.PI * (3 - Math.sqrt(5))
-    return { x: Math.cos(angle) * r * 3.8, y: y * 2.3, z: Math.sin(angle) * r * 3 }
+    return { x: Math.cos(angle) * r * 4.1, y: y * 2.25, z: Math.sin(angle) * r * 3 }
   }), [])
   // Conservative world-space bounds for the animated model, from boots to mask.
   const heroVolumes = useMemo(() => [
@@ -107,10 +107,11 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
 
   useFrame(({ clock }) => {
     const l = layout.current
-    const angle = reduced ? 0 : clock.elapsedTime * 0.055
+    const angle = reduced ? 0 : clock.elapsedTime * 0.075
     const cos = Math.cos(angle), sin = Math.sin(angle)
     const tiltCos = Math.cos(0.14), tiltSin = Math.sin(0.14)
-    const fade = THREE.MathUtils.clamp((1 - scroll.current) / 0.15, 0, 1)
+    const phaseFade = THREE.MathUtils.clamp((scroll.current - 0.24) / 0.12, 0, 1)
+    const fade = 1 - phaseFade * phaseFade * (3 - 2 * phaseFade)
     // Project the model bounds using the current camera, including orbit and resize.
     // The labels live in the DOM, so WebGL depth testing cannot protect the suit.
     for (let v = 0; v < heroVolumes.length; v++) {
@@ -133,11 +134,12 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
       const z = -p.x * sin + p.z * cos
       const wy = p.y * tiltCos - z * tiltSin + 0.72
       const wz = p.y * tiltSin + z * tiltCos
-      const t = wz > 0.25 ? THREE.MathUtils.clamp((Math.abs(wx) - 0.95) / 0.7, 0, 1) : 1
+      const t = wz > 0.2 ? THREE.MathUtils.clamp((Math.abs(wx) - 1.1) / 0.75, 0, 1) : 1
       const occlusion = t * t * (3 - 2 * t)
       const depth = THREE.MathUtils.clamp((wz + 3.2) / 6.4, 0, 1)
-      q.scale = 0.78 + depth * 0.28
-      q.opacity = (0.42 + depth * 0.54) * occlusion * fade
+      const behind = wz < -0.2
+      q.scale = behind ? 0.84 : 0.88 + depth * 0.12
+      q.opacity = (behind ? 0.56 : 0.68 + depth * 0.28) * occlusion * fade
       q.z = wz
       point.set(wx, wy, wz).project(camera)
       const halfW = size.w * q.scale / 2, halfH = size.h * q.scale / 2
