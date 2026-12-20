@@ -18,6 +18,8 @@ const MODEL_Y_ROTATION = 0
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.75
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
+type WristProjection = { x: number; y: number }
+type WristScreen = { left: WristProjection; right: WristProjection; ready: boolean }
 type Props = {
   rings: HabitRing[]
   dayCount: number
@@ -34,11 +36,12 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
-function Model({ reduced, reaction, onSelect, hovered }: {
+function Model({ reduced, pointer, onSelect, hovered, wristScreen }: {
   reduced: boolean
-  reaction: React.RefObject<number>
+  pointer: React.RefObject<{ x: number; y: number }>
   onSelect: () => void
   hovered: React.RefObject<boolean>
+  wristScreen: React.RefObject<WristScreen>
 }) {
   const gltf = useGLTF(MODEL_URL)
   const gl = useThree(s => s.gl)
@@ -88,11 +91,26 @@ function Model({ reduced, reaction, onSelect, hovered }: {
     const sourceBox = new THREE.Box3().setFromObject(obj)
     const sourceSize = sourceBox.getSize(new THREE.Vector3())
     const center = sourceBox.getCenter(new THREE.Vector3())
-    return { obj, scale: sourceSize.y > 0 ? HERO_HEIGHT / sourceSize.y : 1,
-      offset: [-center.x, -sourceBox.min.y, -center.z] as [number, number, number] }
+    const scale = sourceSize.y > 0 ? HERO_HEIGHT / sourceSize.y : 1
+    return { obj, scale, offset: [-center.x, -sourceBox.min.y, -center.z] as [number, number, number],
+      leftWristLocal: new THREE.Vector3(), rightWristLocal: new THREE.Vector3(),
+      leftWristWorld: new THREE.Vector3(), rightWristWorld: new THREE.Vector3() }
   }, [gltf.scene, gl])
   useEffect(() => {
     window.dispatchEvent(new Event('chronos:stage-ready'))
+  }, [normalized])
+  useEffect(() => {
+    const wrapper = group.current
+    const modelWrapper = wrapper?.children[0]
+    if (!wrapper || !modelWrapper) return
+    wrapper.updateWorldMatrix(true, true)
+    const box = new THREE.Box3().setFromObject(modelWrapper)
+    const size = box.getSize(new THREE.Vector3())
+    const center = box.getCenter(new THREE.Vector3())
+    const leftWorld = new THREE.Vector3(center.x - size.x * 0.44, box.min.y + size.y * 0.50, center.z + size.z * 0.08)
+    const rightWorld = new THREE.Vector3(center.x + size.x * 0.44, box.min.y + size.y * 0.50, center.z + size.z * 0.08)
+    normalized.leftWristLocal.copy(wrapper.worldToLocal(leftWorld))
+    normalized.rightWristLocal.copy(wrapper.worldToLocal(rightWorld))
   }, [normalized])
   useEffect(() => () => {
     normalized.obj.traverse(node => {
@@ -102,15 +120,24 @@ function Model({ reduced, reaction, onSelect, hovered }: {
       }
     })
   }, [normalized])
-  useFrame(({ clock, pointer: canvasPointer }, delta) => {
+  useFrame(({ clock, camera }, delta) => {
     if (!group.current) return
-    const blend = reduced ? 1 : 1 - Math.exp(-12 * delta)
-    const targetYaw = reduced ? 0 : THREE.MathUtils.clamp(canvasPointer.x, -1, 1) * 0.24
-    const targetPitch = reduced ? 0 : -THREE.MathUtils.clamp(canvasPointer.y, -1, 1) * 0.07
+    const blend = reduced ? 1 : 0.08
+    const targetYaw = reduced ? 0 : THREE.MathUtils.clamp(pointer.current.x, -1, 1) * 0.28
+    const targetPitch = reduced ? 0 : -THREE.MathUtils.clamp(pointer.current.y, -1, 1) * 0.08
     group.current.rotation.y = THREE.MathUtils.lerp(group.current.rotation.y, MODEL_Y_ROTATION + targetYaw, blend)
     group.current.rotation.x = THREE.MathUtils.lerp(group.current.rotation.x, targetPitch, blend)
     const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.0018
     group.current.scale.setScalar(1 + breath)
+    normalized.leftWristWorld.copy(normalized.leftWristLocal)
+    normalized.rightWristWorld.copy(normalized.rightWristLocal)
+    group.current.localToWorld(normalized.leftWristWorld).project(camera)
+    group.current.localToWorld(normalized.rightWristWorld).project(camera)
+    wristScreen.current.left.x = normalized.leftWristWorld.x
+    wristScreen.current.left.y = normalized.leftWristWorld.y
+    wristScreen.current.right.x = normalized.rightWristWorld.x
+    wristScreen.current.right.y = normalized.rightWristWorld.y
+    wristScreen.current.ready = true
   })
   return <group ref={anchor} position={[0, -1.5, 0]}><group ref={group}>
     <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
@@ -372,6 +399,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
     }
   }, [month])
   const pointer = useRef({ x: 0, y: 0 })
+  const wristScreen = useRef<WristScreen>({ left: { x: -0.1, y: 0 }, right: { x: 0.1, y: 0 }, ready: false })
   const reaction = useRef(-Infinity)
   const musicNodes = useRef<(HTMLButtonElement | null)[]>([])
   const musicHovered = useRef(false)
@@ -421,7 +449,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
         <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} reaction={reaction} />
         <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={true} />
         <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} scrollCurrent={scrollCurrent} hovered={hovered} />
-        <Suspense fallback={null}><Model reduced={reduced} reaction={reaction} onSelect={pulse} hovered={hovered} /></Suspense>
+        <Suspense fallback={null}><Model reduced={reduced} pointer={pointer} onSelect={pulse} hovered={hovered} wristScreen={wristScreen} /></Suspense>
       </Canvas>
     </StageBoundary>
     </div>
@@ -431,7 +459,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
         <path d="M1440 0H1250 M1440 0V142 M1440 0L1250 142 M1440 38L1295 142 M1402 0L1250 114 M1440 82L1332 142" />
       </g>
     </svg>
-    <StageTargeting />
+    <StageTargeting wristScreen={wristScreen} />
     <AudioMemoryDeck nodes={musicNodes} hovered={musicHovered} />
     <QuoteOverlay nodes={quoteNodes} mobileNodes={mobileQuoteNodes} />
     <div className="stage-caption" ref={caption} aria-live="polite">{month + " · Drag to orbit · Select a day ring"}</div>

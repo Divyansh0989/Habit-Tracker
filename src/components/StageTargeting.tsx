@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react'
+import type { RefObject } from 'react'
 
-export function StageTargeting() {
+type WristScreen = { left: { x: number; y: number }; right: { x: number; y: number }; ready: boolean }
+
+export function StageTargeting({ wristScreen }: { wristScreen: RefObject<WristScreen> }) {
   const root = useRef<HTMLDivElement>(null)
   const reticle = useRef<HTMLDivElement>(null)
   const strand = useRef<SVGPathElement>(null)
@@ -26,8 +29,11 @@ export function StageTargeting() {
       const nx = x / Math.max(rect.width, 1), ny = y / Math.max(rect.height, 1)
       // Leave direct hero and matrix interactions to their own canvas controls.
       if (nx > 0.41 && nx < 0.59 && ny > 0.18 && ny < 0.84) return
-      const sx = rect.width * (x < rect.width / 2 ? 0.455 : 0.545)
-      const sy = rect.height * 0.50
+      if (!wristScreen.current.ready) return
+      const wrist = event.clientX < rect.left + rect.width / 2 ? wristScreen.current.left : wristScreen.current.right
+      const canvasRect = host.querySelector('canvas')?.getBoundingClientRect() ?? rect
+      const sx = canvasRect.left - rect.left + (wrist.x + 1) * 0.5 * canvasRect.width
+      const sy = canvasRect.top - rect.top + (1 - wrist.y) * 0.5 * canvasRect.height
       const midX = (sx + x) * 0.5 + (x < sx ? -24 : 24)
       const path = `M ${sx} ${sy} Q ${midX} ${(sy + y) * 0.5} ${x} ${y}`
       line.setAttribute('d', path)
