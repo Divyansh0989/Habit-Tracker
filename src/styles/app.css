@@ -121,7 +121,7 @@ kbd{font:inherit;color:var(--muted);margin-left:5px}
 @media(max-width:767px){.navigation-strip{padding-right:8px;gap:3px}.index-trigger kbd{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
 .spiderman-stage{height:clamp(380px,42vw,640px);position:relative;isolation:isolate;background:radial-gradient(ellipse at 50% 80%,rgba(78,205,196,.08),transparent 46%);overflow:hidden}
-.spiderman-stage>div:first-child{width:100%!important;height:100%!important}
+.spiderman-stage>.stage-canvas-wrap{width:100%!important;height:100%!important}
 .spiderman-stage canvas{display:block;touch-action:pan-y}
 .stage-caption{position:absolute;bottom:5px;left:8px;right:8px;text-align:center;font-size:10px;color:var(--muted);pointer-events:none}
 .matrix-access{max-width:300px;margin:auto}
@@ -157,7 +157,7 @@ main:has(.command-grid){max-width:none}
 .command-grid>.orbital-panel:before,.command-grid>.orbital-panel:after{display:none}
 .command-grid .spiderman-stage{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;overflow:hidden;pointer-events:auto;background:radial-gradient(ellipse at 50% 45%,#0d1219 0%,#080b10 42%,#030405 83%)}
 .command-grid .spiderman-stage:before{content:'CHRONOS ATLAS';position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-family:Arial,Helvetica,sans-serif;font-weight:900;font-size:clamp(42px,13.5vw,260px);letter-spacing:-.075em;white-space:nowrap;color:rgba(230,237,243,.055);pointer-events:none;line-height:1}
-.command-grid .spiderman-stage>div:first-child{position:relative;z-index:1}
+.command-grid .spiderman-stage>.stage-canvas-wrap{position:relative;z-index:1}
 .command-grid>.side-stack{grid-row:1;z-index:2;position:relative;width:clamp(190px,19vw,275px);margin:20px;gap:10px;transform:none;pointer-events:auto}
 .command-grid>.side-stack:first-child{grid-column:1;justify-self:start}
 .command-grid>.side-stack:last-child{grid-column:2;justify-self:end;display:grid;grid-template-columns:1fr}
@@ -215,7 +215,7 @@ main:has(.command-grid){max-width:none}
 .deck-scene{position:fixed;inset:0;z-index:0}
 .deck-scene .spiderman-stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 43%,#0e141c 0%,#080b10 42%,#030405 85%)}
 .deck-scene .spiderman-stage:before{content:'CHRONOS ATLAS';position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-family:var(--font-display);font-size:min(7.1vw,9rem);font-weight:400;letter-spacing:-.04em;white-space:nowrap;color:rgba(230,237,243,.045);pointer-events:none}
-.deck-scene .spiderman-stage>div:first-child{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:1}
+.deck-scene .spiderman-stage>.stage-canvas-wrap{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:1}
 .deck-scene .stage-caption{display:none}
 .deck-scene .speech-display{position:absolute;z-index:2;left:58%;top:22%;width:clamp(125px,13vw,175px)}
 .deck-tethers{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
@@ -362,7 +362,7 @@ main:has(.command-grid){max-width:none}
 .deck-scene{opacity:1;transform:none}
 .stage-canvas-wrap{will-change:opacity}
 @media(min-width:768px){
-  .deck-scene .spiderman-stage>.stage-canvas-wrap:first-child{
+  .deck-scene .spiderman-stage>.stage-canvas-wrap{
     width:min(68vw,1050px)!important;left:50%;right:auto;transform:translateX(-50%);
   }
 }
@@ -586,7 +586,7 @@ h1,.module-wordmark,.deck-scene .spiderman-stage:before{
 
 
 @media(min-width:768px){
-  .deck-scene .spiderman-stage>.stage-canvas-wrap:first-child{translate:0 -28px}
+  .deck-scene .spiderman-stage>.stage-canvas-wrap{translate:0 -28px}
 }
 
 /* Keep the HUD inexpensive over the WebGL stage. */

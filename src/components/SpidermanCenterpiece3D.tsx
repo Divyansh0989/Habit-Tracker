@@ -6,6 +6,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { StageSurroundings } from './StageSurroundings'
 import { HabitBand } from './HabitBand'
 import { getCommandScrollProgress } from '../animation/commandScroll'
+import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
 
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
 const MODEL_Y_ROTATION = -0.18
@@ -397,27 +398,6 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scroll
   </group>
 }
 
-const IDLE_LINES = ["Don't give up.", 'Stay locked in. One block at a time.', 'Every ring completed compounds.']
-
-function SpeechHUD({ line, reduced }: { line: string; reduced: boolean }) {
-  const [length, setLength] = useState(0)
-  useEffect(() => {
-    if (reduced) { setLength(line.length); return }
-    setLength(0)
-    let count = 0
-    const timer = window.setInterval(() => {
-      count++
-      setLength(count)
-      if (count >= line.length) window.clearInterval(timer)
-    }, 32)
-    return () => window.clearInterval(timer)
-  }, [line, reduced])
-  const text = line.slice(0, length)
-  return <aside className="speech-hud" aria-label={'Motivation: ' + line}>
-    <small>HOLD / SIGNAL</small><div aria-hidden="true">{text}<span className="terminal-cursor">▌</span></div>
-  </aside>
-}
-
 function ScrollMotion({ current, reduced }: {
   current: React.RefObject<number>
   reduced: boolean
@@ -452,7 +432,7 @@ function ScrollMotion({ current, reduced }: {
   return null
 }
 
-export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, quotes = [], completion = 0, onWedge, fallback }: Props) {
+export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, completion = 0, onWedge, fallback }: Props) {
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [paused, setPaused] = useState(false)
   const hovered = useRef(false)
@@ -467,11 +447,9 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
   }, [month])
   const pointer = useRef({ x: 0, y: 0 })
   const reaction = useRef(-Infinity)
+  const quoteNodes = useRef<(HTMLDivElement | null)[]>([])
+  const mobileQuoteNodes = useRef<(HTMLDivElement | null)[]>([])
   const previousCompletion = useRef(completion)
-  const [index, setIndex] = useState(0)
-  const [confirmed, setConfirmed] = useState(false)
-  const [manual, setManual] = useState(false)
-  const lines = useMemo(() => [...IDLE_LINES, ...quotes.filter(Boolean)], [quotes])
   useEffect(() => {
     const hero = stage.current?.closest('.deck-hero')
     if (!hero || !stage.current || typeof IntersectionObserver === 'undefined') return
@@ -497,25 +475,11 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
     return () => { window.removeEventListener('pointermove', move); pointer.current.x = pointer.current.y = 0 }
   }, [reduced])
   useEffect(() => {
-    if (reduced || focusRunning || confirmed) return
-    const timer = window.setInterval(() => setIndex(i => (i + 1) % lines.length), 7500)
-    return () => window.clearInterval(timer)
-  }, [reduced, focusRunning, confirmed, lines.length])
-  useEffect(() => {
     if (completion === previousCompletion.current) return
     previousCompletion.current = completion
     reaction.current = performance.now()
-    setConfirmed(true)
-    const timer = window.setTimeout(() => setConfirmed(false), 7000)
-    return () => window.clearTimeout(timer)
   }, [completion])
-  useEffect(() => {
-    if (!manual) return
-    const timer = window.setTimeout(() => setManual(false), 7500)
-    return () => window.clearTimeout(timer)
-  }, [manual, index])
-  const nextLine = () => { reaction.current = performance.now(); setManual(true); setConfirmed(false); setIndex(i => (i + 1) % lines.length) }
-  const line = manual ? lines[index % lines.length] : focusRunning ? 'Deep work active. No distractions.' : confirmed ? 'Signal confirmed. Streak intact.' : lines[index % lines.length]
+  const pulse = () => { reaction.current = performance.now() }
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     const change = () => setReduced(media.matches)
@@ -530,16 +494,16 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
         frameloop={reduced || paused ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
         <ScrollMotion current={scrollCurrent} reduced={reduced} />
+        <OrbitingQuotes3D nodes={quoteNodes} mobileNodes={mobileQuoteNodes} reduced={reduced} scroll={scrollCurrent} />
         <CameraFit scrollCurrent={scrollCurrent} focusRunning={focusRunning} reduced={reduced} />
         <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} />
         <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={!paused} />
         <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} scrollCurrent={scrollCurrent} hovered={hovered} />
-        <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={nextLine} scrollCurrent={scrollCurrent} hovered={hovered} /></Suspense>
+        <Suspense fallback={null}><Model reduced={reduced} focusRunning={focusRunning} pointer={pointer} reaction={reaction} onSelect={pulse} scrollCurrent={scrollCurrent} hovered={hovered} /></Suspense>
       </Canvas>
     </StageBoundary>
     </div>
-    <div className="speech-display"><SpeechHUD line={line} reduced={reduced} />
-      <button className="speech-next" onClick={nextLine} aria-label="Next motivation line">Next signal →</button></div>
+    <QuoteOverlay nodes={quoteNodes} mobileNodes={mobileQuoteNodes} />
     <div className="stage-caption" ref={caption} aria-live="polite">{month + ' · Drag to orbit · Select a day ring'}</div>
   </div>
 }
