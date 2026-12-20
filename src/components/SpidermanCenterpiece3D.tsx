@@ -129,13 +129,11 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
-    const minY = box.min.y + size.y * 0.45
-    const maxY = box.min.y + size.y * 0.51
-    const pelvisY = (minY + maxY) * 0.5
-    const pelvisHalfHeight = (maxY - minY) * 0.5
-    const maxAbsX = size.x * 0.16
-    const frontZThreshold = center.z + size.z * 0.01
-    const flattenStrength = 0.98
+    const minY = box.min.y + size.y * 0.41
+    const maxY = box.min.y + size.y * 0.52
+    const maxAbsX = size.x * 0.17
+    const frontZThreshold = center.z + size.z * 0.025
+    const flattenStrength = 0.58
     const vertexWorld = new THREE.Vector3()
     const worldToLocal = new THREE.Matrix4()
     obj.traverse(node => {
@@ -147,16 +145,11 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       let modified = false
       for (let i = 0; i < position.count; i++) {
         vertexWorld.fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld)
-        const inY = vertexWorld.y >= minY && vertexWorld.y <= maxY
-        const inX = Math.abs(vertexWorld.x - center.x) <= maxAbsX
-        if (!inY || !inX || vertexWorld.z <= frontZThreshold) continue
-        const yRatio = Math.abs(vertexWorld.y - pelvisY) / pelvisHalfHeight
-        const xRatio = Math.abs(vertexWorld.x - center.x) / maxAbsX
-        const yEdge = THREE.MathUtils.clamp((yRatio - 0.7) / 0.3, 0, 1)
-        const xEdge = THREE.MathUtils.clamp((xRatio - 0.7) / 0.3, 0, 1)
-        const smoothY = 1 - yEdge * yEdge * (3 - 2 * yEdge)
-        const smoothX = 1 - xEdge * xEdge * (3 - 2 * xEdge)
-        const weight = smoothY * smoothX
+        const dy = (vertexWorld.y - (minY + maxY) * 0.5) / ((maxY - minY) * 0.5)
+        const dx = (vertexWorld.x - center.x) / maxAbsX
+        const dist = Math.sqrt(dx * dx + dy * dy)
+        if (dist >= 1 || vertexWorld.z <= frontZThreshold) continue
+        const weight = 0.5 * (1 + Math.cos(dist * Math.PI))
         vertexWorld.z = THREE.MathUtils.lerp(vertexWorld.z, frontZThreshold, weight * flattenStrength)
         vertexWorld.applyMatrix4(worldToLocal)
         position.setXYZ(i, vertexWorld.x, vertexWorld.y, vertexWorld.z)
@@ -164,7 +157,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       }
       if (modified) {
         position.needsUpdate = true
-        node.geometry.computeVertexNormals()
+        // Preserve the GLB's authored smooth normals to avoid introducing a shading seam.
         node.geometry.computeBoundingBox()
         node.geometry.computeBoundingSphere()
       }
