@@ -25,7 +25,7 @@ export function RainSystem3D({ reduced }: { reduced: boolean }) {
       const x = Math.cos(a) * r * 9, z = -1 + Math.sin(a) * r * 5
       const y = -2.5 + random() * 9.5
       const k = i * 6
-      positions.set([x, y, z, x - 0.06, y - 0.55, z], k)
+      positions.set([x, y, z, x - 0.04, y - 0.42, z], k)
       speeds[i] = 3.5 + random() * 3
     }
     const geometry = new THREE.BufferGeometry()
@@ -47,7 +47,7 @@ export function RainSystem3D({ reduced }: { reduced: boolean }) {
   useFrame((_, delta) => {
     intensity.current = reduced ? Number(rainSelected.current)
       : THREE.MathUtils.damp(intensity.current, Number(rainSelected.current), 4, delta)
-    if (material.current) material.current.opacity = 0.22 + intensity.current * 0.1
+    if (material.current) material.current.opacity = 0.11 + intensity.current * 0.07
     if (reduced) return
     const dt = Math.min(delta, 0.05)
     for (let i = 0; i < rain.speeds.length; i++) {
@@ -55,17 +55,17 @@ export function RainSystem3D({ reduced }: { reduced: boolean }) {
       const fall = rain.speeds[i] * dt
       let y = rain.positions[k + 1] - fall
       if (y < -2.5) y = 7 - ((-2.5 - y) % 9.5)
-      const x = rain.positions[k] - fall * (0.06 / 0.55)
+      const x = rain.positions[k] - fall * (0.04 / 0.42)
       const wrappedX = x < -9 ? x + 18 : x
       rain.positions[k] = wrappedX
       rain.positions[k + 1] = y
-      rain.positions[k + 3] = wrappedX - 0.06 - intensity.current * 0.015
-      rain.positions[k + 4] = y - 0.55
+      rain.positions[k + 3] = wrappedX - 0.04 - intensity.current * 0.01
+      rain.positions[k + 4] = y - 0.42
     }
     rain.position.needsUpdate = true
   })
   return <lineSegments geometry={rain.geometry} frustumCulled={false}>
-    <lineBasicMaterial ref={material} color="#A8D8EA" transparent opacity={0.22} depthWrite={false} />
+    <lineBasicMaterial ref={material} color="#A8D8EA" transparent opacity={0.11} depthWrite={false} />
   </lineSegments>
 }
 

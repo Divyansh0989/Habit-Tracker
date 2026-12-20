@@ -57,6 +57,12 @@ export function OrbitingQuotes3D({ reduced, scroll }: {
   const { camera } = useThree()
   const orbit = useRef<THREE.Group>(null)
   const labels = useRef<(QuoteLabel | null)[]>([])
+  const worldPosition = useMemo(() => new THREE.Vector3(), [])
+  const center = useMemo(() => new THREE.Vector3(0, 1.15, 0), [])
+  const cameraPosition = useMemo(() => new THREE.Vector3(), [])
+  const cameraRight = useMemo(() => new THREE.Vector3(), [])
+  const centerToCamera = useMemo(() => new THREE.Vector3(), [])
+  const relativePosition = useMemo(() => new THREE.Vector3(), [])
   const shell = useMemo(makeShell, [])
   const materials = useMemo(() => HERO_QUOTES.map((_, i) => new THREE.MeshBasicMaterial({
     color: i === 8 ? '#F5F8FC' : '#D6E5EF', transparent: true, opacity: 0.72,
@@ -76,20 +82,24 @@ export function OrbitingQuotes3D({ reduced, scroll }: {
     orbit.current.updateWorldMatrix(true, false)
     orbit.current.getWorldQuaternion(parentWorld)
     cameraLocal.copy(parentWorld).invert().multiply(camera.quaternion)
+    camera.getWorldPosition(cameraPosition)
+    cameraRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize()
+    centerToCamera.copy(cameraPosition).sub(center).normalize()
 
     for (let i = 0; i < shell.length; i++) {
       const label = labels.current[i]
       if (!label) continue
-      const { position, radius } = shell[i]
-      const x = position.x * radius
-      const y = position.y * 2.05
-      const z = position.z * radius * 0.88
-      const inFront = z > 0
-      const absY = Math.abs(y + 1.15)
-      const clearance = absY > 1.35 ? 0.58 : absY > 0.55 ? 0.86 : 0.68
-      const horizontalDistance = Math.abs(x)
+      label.getWorldPosition(worldPosition)
+      relativePosition.copy(worldPosition).sub(center)
+      const inFront = relativePosition.dot(centerToCamera) > 0.08
+      const worldY = worldPosition.y
+      const clearance = worldY > 2.1 ? 0.5 : worldY > 0.1 ? 0.88 : 0.68
+      // Fade early enough for the full 1.85-unit text box to clear the silhouette.
+      const textHalfWidth = 0.94
+      const horizontalDistance = Math.abs(relativePosition.dot(cameraRight))
+      const fadeStart = clearance + textHalfWidth
       const bodyFade = inFront
-        ? THREE.MathUtils.smoothstep(horizontalDistance, clearance, clearance + 0.42)
+        ? THREE.MathUtils.smoothstep(horizontalDistance, fadeStart, fadeStart + 0.42)
         : 1
       const opacity = (inFront ? 1 : 0.72) * bodyFade * stageOpacity
       label.quaternion.copy(cameraLocal)
