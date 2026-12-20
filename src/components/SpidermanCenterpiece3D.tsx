@@ -66,7 +66,8 @@ function relaxPose(obj: THREE.Object3D) {
   const spine = find(/^spine_03/i)
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
-  return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
+  const pelvis = find(/^(pelvis|hips)/i)
+  return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck, pelvis }
 }
 
 function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurrent, hovered }: {
@@ -128,11 +129,13 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
-    const minY = box.min.y + size.y * 0.44
-    const maxY = box.min.y + size.y * 0.56
+    const pelvisY = rig.pelvis?.getWorldPosition(new THREE.Vector3()).y ?? box.min.y + size.y * 0.65
+    const pelvisHalfHeight = size.y * 0.065
+    const minY = Math.max(box.min.y, pelvisY - pelvisHalfHeight)
+    const maxY = Math.min(box.max.y, pelvisY + pelvisHalfHeight)
     const maxAbsX = size.x * 0.13
     const frontZThreshold = center.z + size.z * 0.01
-    const flattenStrength = 0.72
+    const flattenStrength = 0.9
     const vertexWorld = new THREE.Vector3()
     const worldToLocal = new THREE.Matrix4()
     obj.traverse(node => {
@@ -147,10 +150,11 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
         const inY = vertexWorld.y >= minY && vertexWorld.y <= maxY
         const inX = Math.abs(vertexWorld.x - center.x) <= maxAbsX
         if (!inY || !inX || vertexWorld.z <= frontZThreshold) continue
-        const yMid = (minY + maxY) * 0.5
-        const yFalloff = 1 - Math.abs(vertexWorld.y - yMid) / ((maxY - minY) * 0.5)
-        const xFalloff = 1 - Math.abs(vertexWorld.x - center.x) / maxAbsX
-        const weight = Math.max(0, yFalloff) * Math.max(0, xFalloff)
+        const yFalloff = THREE.MathUtils.clamp(1 - Math.abs(vertexWorld.y - pelvisY) / pelvisHalfHeight, 0, 1)
+        const xFalloff = THREE.MathUtils.clamp(1 - Math.abs(vertexWorld.x - center.x) / maxAbsX, 0, 1)
+        const smoothY = yFalloff * yFalloff * (3 - 2 * yFalloff)
+        const smoothX = xFalloff * xFalloff * (3 - 2 * xFalloff)
+        const weight = smoothY * smoothX
         vertexWorld.z = THREE.MathUtils.lerp(vertexWorld.z, frontZThreshold, weight * flattenStrength)
         vertexWorld.applyMatrix4(worldToLocal)
         position.setXYZ(i, vertexWorld.x, vertexWorld.y, vertexWorld.z)
