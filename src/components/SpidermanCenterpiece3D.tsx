@@ -34,11 +34,21 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
+type PoseBone = {
+  bone: THREE.Bone
+  restQuaternion: THREE.Quaternion
+  offset: THREE.Quaternion
+  axis: THREE.Vector3
+  angle: number
+  breath: number
+}
+
 function relaxPose(obj: THREE.Object3D) {
   const bones: THREE.Bone[] = []
   obj.traverse(node => { if (node instanceof THREE.Bone) bones.push(node) })
   const boneKey = (bone: THREE.Bone) => bone.name.toLowerCase().replace(/[^a-z0-9]/g, '')
   const find = (pattern: RegExp) => bones.find(b => pattern.test(boneKey(b)) && !/twist|deform|base/i.test(b.name))
+  const restQuaternions = new Map(bones.map(bone => [bone, bone.quaternion.clone()]))
   const moveToward = (bone: THREE.Bone | undefined, child: THREE.Bone | undefined, direction: THREE.Vector3) => {
     if (!bone || !child) return
     obj.updateMatrixWorld(true)
@@ -52,25 +62,64 @@ function relaxPose(obj: THREE.Object3D) {
     obj.updateMatrixWorld(true)
   }
   let posed = false
+  const shoulders: Array<{ bone: THREE.Bone; sign: number }> = []
+  const upperArms: Array<{ bone: THREE.Bone; sign: number }> = []
+  const forearms: Array<{ bone: THREE.Bone; sign: number }> = []
+  const hands: Array<{ bone: THREE.Bone; sign: number }> = []
+  const fingers: THREE.Bone[] = []
+  const upperLegs: Array<{ bone: THREE.Bone; sign: number }> = []
   for (const side of ['l', 'r'] as const) {
     const sideName = side === 'l' ? 'left' : 'right'
+    const sign = side === 'l' ? 1 : -1
     // Covers the asset's mixamorig:LeftArm_09 / RightArm_033 names as well as common Blender rigs.
     const upper = find(new RegExp('(?:' + sideName + 'arm|arm' + side + ')'))
     const lower = find(new RegExp('(?:' + sideName + 'forearm|forearm' + side + '|lowerarm' + side + ')'))
     const hand = find(new RegExp('(?:' + sideName + 'hand|hand' + side + ')'))
+    const shoulder = find(new RegExp('(?:' + sideName + 'shoulder|shoulder' + side + ')'))
+    if (shoulder) shoulders.push({ bone: shoulder, sign })
     if (!upper || !lower) continue
     obj.updateMatrixWorld(true)
     const a = upper.getWorldPosition(new THREE.Vector3())
     const b = lower.getWorldPosition(new THREE.Vector3())
-    const sign = Math.sign(b.x - a.x) || (side === 'l' ? 1 : -1)
-    moveToward(upper, lower, new THREE.Vector3(sign * 0.22, -1, 0.04))
+    const outward = Math.sign(b.x - a.x) || sign
+    moveToward(upper, lower, new THREE.Vector3(outward * 0.22, -1, 0.04))
     moveToward(lower, hand, new THREE.Vector3(sign * 0.12, -1, side === 'l' ? 0.32 : 0.23))
+    upperArms.push({ bone: upper, sign: outward })
+    forearms.push({ bone: lower, sign })
+    if (hand) hands.push({ bone: hand, sign })
+    for (const fingerName of ['index', 'middle', 'ring', 'pinky']) {
+      const finger = find(new RegExp(sideName + 'hand' + fingerName + '1'))
+      if (finger) fingers.push(finger)
+    }
     posed = true
+    const upperLeg = find(new RegExp('(?:' + sideName + 'upleg|upleg' + side + '|thigh' + side + ')'))
+    if (upperLeg) upperLegs.push({ bone: upperLeg, sign })
   }
-  const spine = find(/^spine_03/i)
+  const spineBones = bones.filter(bone => /(?:spine1|spine2|spine_01|spine_02)/.test(boneKey(bone)))
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
-  return { posed, spine: find(/spine2|spine1|chest|upperbody|torso/i) || spine, head, neck }
+  const framePoses: PoseBone[] = []
+  const addPose = (bone: THREE.Bone | undefined, axis: THREE.Vector3, angle = 0, breath = 0) => {
+    if (!bone) return
+    const restQuaternion = restQuaternions.get(bone)
+    if (!restQuaternion) return
+    framePoses.push({
+      bone,
+      restQuaternion,
+      offset: restQuaternion.clone().invert().multiply(bone.quaternion),
+      axis,
+      angle,
+      breath,
+    })
+  }
+  shoulders.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.05, sign * 0.012))
+  upperArms.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.09))
+  forearms.forEach(({ bone }) => addPose(bone, new THREE.Vector3(1, 0, 0), 0.17))
+  hands.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 1, 0), sign * 0.42))
+  fingers.forEach(bone => addPose(bone, new THREE.Vector3(1, 0, 0), 0.2))
+  upperLegs.forEach(({ bone, sign }) => addPose(bone, new THREE.Vector3(0, 0, 1), sign * 0.08))
+  spineBones.forEach((bone, index) => addPose(bone, new THREE.Vector3(1, 0, 0), 0, 0.012 + index * 0.003))
+  return { posed, poseBones: framePoses, head, neck }
 }
 
 function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurrent, hovered }: {
@@ -131,15 +180,13 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
-    const restSpine = rig.spine?.quaternion.clone()
-    const restHead = rig.head?.quaternion.clone()
     const tracking = [rig.head, rig.neck].filter((bone): bone is THREE.Bone => !!bone).map(bone => {
       const parent = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion()
       return { bone, rest: bone.quaternion.clone(), parent, inverse: parent.clone().invert(), target: new THREE.Quaternion() }
     })
-    return { obj, rig, restSpine, restHead, breath: new THREE.Quaternion(), turn: new THREE.Quaternion(),
+    return { obj, rig, poseRotation: new THREE.Quaternion(), turn: new THREE.Quaternion(),
       tracking,
-      breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler(),
+      turnEuler: new THREE.Euler(),
       scale: size.y > 0 ? HERO_HEIGHT / size.y : 1, offset: [-center.x, -box.min.y, -center.z] as [number, number, number] }
   }, [gltf.scene, gl])
   useEffect(() => {
@@ -170,11 +217,16 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     if (anchor.current) anchor.current.position.y = -1.5
     group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + target + 0.18 * scroll, 14, delta)
     group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, focusRunning ? 0.045 : 0, 4, delta)
-    const { spine, head } = normalized.rig
-    if (spine && normalized.restSpine) {
-      normalized.breathEuler.set(0, 0, reduced ? 0 : Math.sin(clock.elapsedTime * 1.5) * 0.009)
-      normalized.breath.setFromEuler(normalized.breathEuler)
-      spine.quaternion.copy(normalized.restSpine).multiply(normalized.breath)
+    const { head } = normalized.rig
+    const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4)
+    for (const pose of normalized.rig.poseBones) {
+      pose.bone.quaternion.copy(pose.restQuaternion).multiply(pose.offset)
+      const angle = pose.angle + pose.breath * breath
+      if (angle !== 0) {
+        normalized.poseRotation.setFromAxisAngle(pose.axis, angle)
+        pose.bone.quaternion.multiply(normalized.poseRotation)
+      }
+      pose.bone.updateMatrixWorld(true)
     }
     if (hasTracking) {
       const elapsed = performance.now() - reaction.current
@@ -185,6 +237,8 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
         const yaw = isHead ? 0.68 : 0.32
         normalized.turnEuler.set(nod + (reduced ? 0 : -smooth.y * pitch), reduced ? 0 : smooth.x * yaw, 0)
         normalized.turn.setFromEuler(normalized.turnEuler)
+        track.bone.parent?.getWorldQuaternion(track.parent)
+        track.inverse.copy(track.parent).invert()
         track.target.copy(track.inverse).multiply(normalized.turn).multiply(track.parent).multiply(track.rest)
         track.bone.quaternion.slerp(track.target, reduced ? 1 : 1 - Math.exp(-14 * delta))
       }
