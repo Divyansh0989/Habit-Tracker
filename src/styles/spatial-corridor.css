@@ -30,6 +30,13 @@
 .spatial-deck .corridor-wing .tracker-table{width:max-content;min-width:100%}
 .spatial-deck .corridor-wing .tracker-table th,.spatial-deck .corridor-wing .tracker-table td{padding:4px}
 .spatial-deck .corridor-wing .tracker-table .sticky-habit{min-width:110px;max-width:140px}
+.spatial-deck .corridor-wing .wide-panel,.spatial-deck .corridor-wing .ranking-panel{
+ max-width:24rem;background:rgba(0,0,0,.3);backdrop-filter:blur(12px);
+ border:1px solid rgba(255,255,255,.1);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.18)
+}
+.spatial-deck .corridor-wing .wide-panel .panel-body,.spatial-deck .corridor-wing .ranking-panel .panel-body{background:transparent}
+.spatial-deck .corridor-wing .ranking-panel .table-wrap{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.spatial-deck .corridor-wing .ranking-panel .table-wrap::-webkit-scrollbar{display:none}
 .spatial-deck .corridor-wing .daily-chart .chart-bars{min-width:620px}
 .music-orbit-overlay{position:absolute;inset:0;z-index:4;opacity:0;visibility:hidden;pointer-events:none}
 .music-orbit-cards{position:absolute;inset:0;pointer-events:none}

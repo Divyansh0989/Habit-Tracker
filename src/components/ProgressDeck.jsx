@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { getHabitMetrics } from '../data/habitMetrics'
 import '../styles/progress-deck.css'
 
@@ -34,6 +34,7 @@ function TrackerWing({ m, start, end, onToggle, onEdit, onDelete }) {
 }
 
 export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew, onEdit, onDelete, trackerExtra, analyticsLeft, analyticsRight }) {
+  const [trackerRange, setTrackerRange] = useState(0)
   const m=useMemo(()=>getHabitMetrics(habits,edits,month),[habits,edits,month])
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
   return <>
@@ -62,18 +63,21 @@ export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew
         {analyticsRight}
       </div>
     </section>
-    <section className="corridor-zone habit-grid-section" id="habit-tracker" aria-label="Habit Tracker">
-      <div className="corridor-wing">
-        <div className="progress-heading"><div><small>CHRONOS ATLAS / RECORDS</small><h2>Habit Tracker</h2></div></div>
-        <div className="tracker-controls"><button onClick={()=>shiftMonth(-1)} aria-label="Previous month">←</button><span>{monthLabel}</span>
-          <button onClick={()=>shiftMonth(1)} aria-label="Next month">→</button><button className="btn-amber" onClick={onNew}>+ New Habit</button></div>
-        <Panel title="Weeks 1–2"><TrackerWing m={m} start={1} end={14} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete}/></Panel>
+    <section className="habit-grid-section tracker-dock" id="habit-tracker" aria-label="Habit Tracker">
+      <header className="tracker-dock-head">
+        <div className="tracker-dock-title"><small>CHRONOS ATLAS / RECORDS</small><h2>Habit Tracker</h2>
+          <div className="tracker-month"><button onClick={()=>shiftMonth(-1)} aria-label="Previous month">‹</button><span>{monthLabel}</span><button onClick={()=>shiftMonth(1)} aria-label="Next month">›</button></div>
+        </div>
+        <div className="tracker-range" role="group" aria-label="Choose habit tracker weeks">
+          <button type="button" aria-pressed={trackerRange===0} onClick={()=>setTrackerRange(0)}>Weeks 1–2</button>
+          <button type="button" aria-pressed={trackerRange===1} onClick={()=>setTrackerRange(1)}>Weeks 3–5</button>
+        </div>
+        <button className="btn-amber tracker-new" onClick={onNew}>+ New Habit</button>
+      </header>
+      <div className="tracker-dock-table">
+        <TrackerWing m={m} start={trackerRange===0?1:15} end={trackerRange===0?14:m.days} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete}/>
       </div>
-      <div className="corridor-space" aria-hidden="true"/>
-      <div className="corridor-wing">
-        <Panel title="Weeks 3–5"><TrackerWing m={m} start={15} end={m.days} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete}/></Panel>
-        {trackerExtra}
-      </div>
+      {trackerExtra}
     </section>
   </>
 }

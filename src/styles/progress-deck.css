@@ -54,3 +54,39 @@
 
 .chart-column,.daily-chart{position:relative}
 .progress-deck,.habit-grid-section,.progress-panel{min-width:0}
+
+/* One centered tracker dock with a week-range selector instead of split tables. */
+.tracker-dock{
+  width:min(100%, 64rem);margin:2rem auto 0;padding:18px;
+  display:grid;gap:14px;position:relative;z-index:2;
+  background:rgba(8,12,18,.76);border:1px solid rgba(255,255,255,.12);
+  border-radius:18px;backdrop-filter:blur(12px);
+  box-shadow:0 18px 48px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08)
+}
+.tracker-dock-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:18px}
+.tracker-dock-title{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:start;column-gap:14px}
+.tracker-dock-title>small{grid-column:1/-1;font:500 10px var(--font-mono);letter-spacing:.08em;color:#9fb0c4}
+.tracker-dock-title h2{margin:2px 0;font:600 20px var(--font-ui);white-space:nowrap}
+.tracker-month{display:flex;align-items:center;gap:7px;font:500 12px var(--font-mono);white-space:nowrap}
+.tracker-month button{width:28px;height:28px;padding:0;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(255,255,255,.04)}
+.tracker-range{display:inline-flex;gap:3px;padding:3px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.22)}
+.tracker-range button{min-height:34px;padding:0 12px;border:0;border-radius:7px;color:#9fb0c4;background:transparent;font:500 11px var(--font-ui);white-space:nowrap}
+.tracker-range button[aria-pressed=true]{color:#f5f8fc;background:rgba(78,205,196,.16);box-shadow:inset 0 0 0 1px rgba(78,205,196,.28)}
+.tracker-new{min-height:36px;padding:0 14px;white-space:nowrap}
+.tracker-dock-table{min-width:0;border:1px solid rgba(255,255,255,.08);border-radius:10px;overflow:hidden;background:rgba(0,0,0,.2)}
+.tracker-dock-table .tracker-scroll{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.tracker-dock-table .tracker-scroll::-webkit-scrollbar{display:none}
+.tracker-dock-table .tracker-table{width:100%;min-width:0}
+.tracker-dock-table .tracker-table .sticky-habit{min-width:150px}
+.tracker-dock-table .tracker-table th,.tracker-dock-table .tracker-table td{padding:6px 5px}
+.tracker-dock-table .tracker-table input[type=checkbox]{width:19px;height:19px}
+.ranking-empty{margin:0;min-height:72px;display:grid;place-items:center;text-align:center;color:#b8c5d3;font:500 12px var(--font-ui)}
+@media(max-width:760px){
+  .tracker-dock{padding:12px;margin-top:1.25rem;gap:10px}
+  .tracker-dock-head{grid-template-columns:1fr auto;gap:10px}
+  .tracker-dock-title{grid-column:1/-1;grid-template-columns:minmax(0,1fr) auto}
+  .tracker-dock-title h2{font-size:18px}
+  .tracker-range{justify-self:start}
+  .tracker-new{justify-self:end}
+  .tracker-dock-table .tracker-table{width:max-content;min-width:100%}
+}

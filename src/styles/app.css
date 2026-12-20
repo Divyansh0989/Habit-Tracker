@@ -699,3 +699,7 @@ h1,.module-wordmark,.deck-scene .spiderman-stage:before{
 @media(prefers-reduced-motion:reduce){
   .deck-hero .telemetry-chip{translate:none}
 }
+
+/* Keep horizontal navigation and compact tables usable without visible native bars. */
+.app,.app *{scrollbar-width:none;-ms-overflow-style:none}
+.app *::-webkit-scrollbar{display:none}
