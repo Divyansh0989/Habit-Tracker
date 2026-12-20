@@ -2,7 +2,6 @@ import React, {useState,useEffect} from 'react'
 import {Panel,Wave,Gauge,Nodes,Heatmap,Count} from '../components/Instrument'
 import {dateKey,daysInMonth} from '../data/seed'
 import {NextActions} from '../components/NextActions'
-import {AudioMemoryDeck} from '../components/AudioMemoryDeck'
 import {ProgressDeck} from '../components/ProgressDeck'
 import '../styles/command-deck.css'
 import {useCommandChoreography} from '../hooks/useCommandChoreography'
@@ -154,7 +153,7 @@ export function Command({data,update,route,go}) {
       <button onClick={()=>scrollToDeck('habits-rankings')}>Habits &amp; Rankings</button>
     </div>
     </div>
-    <AudioMemoryDeck/>
+
     </div>
     </section>
     <dialog ref={dialog} className={'deck-inspector '+(['reading','schedule'].includes(inspector)?'from-right':'from-left')} onCancel={e=>{e.preventDefault();setInspector(null)}} onClose={()=>setInspector(null)}
@@ -177,13 +176,16 @@ export function Command({data,update,route,go}) {
       <ProgressDeck habits={data.habits} edits={data.edits} month={month} shiftMonth={shiftMonth}
         onToggle={toggleDay} onNew={()=>{setHabitForm({name:'',target:30,unit:'min'});scrollToDeck('habit-form')}}
         onEdit={row=>{setHabitForm({...data.habits.find(h=>h.id===row.id)});scrollToDeck('habit-form')}}
-        onDelete={row=>{setHabitForm({deleteId:row.id,name:row.name});scrollToDeck('habit-form')}}/>
+        onDelete={row=>{setHabitForm({deleteId:row.id,name:row.name});scrollToDeck('habit-form')}}
+        trackerExtra={<NextActions data={data} go={path=>{setInspector(null);go(path)}} onHabit={id=>{setMonth(today.slice(0,7));setEdit({id,day:new Date().getDate()});scrollToDeck('habit-day-editor')}} onTimer={()=>setInspector('timer')}/>}/>
+      <div className="corridor-zone archive-extras"><div className="corridor-wing">
       <div id="habit-form">
           {habitForm&&(habitForm.deleteId?<div className="inline-editor">Delete {habitForm.name}? <button onClick={()=>{update(d=>{d.habits=d.habits.filter(h=>h.id!==habitForm.deleteId)});setHabitForm(null)}}>Confirm Delete</button><button onClick={()=>setHabitForm(null)}>Cancel</button></div>:<form onSubmit={e=>{e.preventDefault();update(d=>{if(habitForm.id)Object.assign(d.habits.find(h=>h.id===habitForm.id),habitForm);else d.habits.push({...habitForm,id:String(Date.now())})});setHabitForm(null)}}><label>Habit Name<input required value={habitForm.name} onChange={e=>setHabitForm({...habitForm,name:e.target.value})}/></label><label>Daily Target<input type="number" min="1" value={habitForm.target} onChange={e=>setHabitForm({...habitForm,target:+e.target.value})}/></label><button>Save Habit</button><button type="button" onClick={()=>setHabitForm(null)}>Cancel</button></form>)}
           {edit&&<div className="inline-editor" id="habit-day-editor"><div className="readout"><b>{selected?.name} · {month}-{String(edit.day).padStart(2,'0')}</b><button onClick={()=>setEdit(null)}>Close</button></div><div className="actions">{['Completed','Partial','Skipped',''].map(s=><button className={(entry?.status||'')===s?'active':''} key={s} onClick={()=>saveEdit(s,entry?.note||'')}>{s||'Empty'}</button>)}</div><label>Notes<input value={entry?.note||''} onChange={e=>saveEdit(entry?.status||'Partial',e.target.value)}/></label></div>}
       </div>
-          <NextActions data={data} go={path=>{setInspector(null);go(path)}} onHabit={id=>{setMonth(today.slice(0,7));setEdit({id,day:new Date().getDate()});scrollToDeck('habit-day-editor')}} onTimer={()=>setInspector('timer')}/>
+</div><div className="corridor-space" aria-hidden="true"/><div className="corridor-wing">
           <Panel title="Habit Rankings & Persistence" code="STAT.05"><div className="table-wrap"><table><thead><tr><th>RANK</th><th>HABIT</th><th>COMPLETION</th><th>CURRENT STREAK</th><th>VOLUME</th></tr></thead><tbody>{rings.slice().sort((a,b)=>count(b)-count(a)).map((h,i)=>{let streak=0;for(let d=new Date().getDate();d>0&&h.days[d]==='Completed';d--)streak++;const total=Object.values(h.days).filter(Boolean).length;const percent=total?Math.round(count(h)/total*100):0;return <tr key={h.id}><td>{i+1}</td><td>{h.name}</td><td><span className="rank-completion"><span className="rank-progress" aria-hidden="true"><i style={{width:percent+'%'}}/></span>{percent}%</span></td><td>{streak} DAYS</td><td>{count(h)} / {total}</td></tr>})}</tbody></table></div></Panel>
+    </div></div>
     </section>
   </div>
 }

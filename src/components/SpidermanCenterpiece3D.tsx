@@ -3,6 +3,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { AudioMemoryDeck } from './AudioMemoryDeck'
+import { MusicOrbitMotion } from './OrbitingMusicSphere3D'
+import '../styles/spatial-corridor.css'
 import { HabitBand } from './HabitBand'
 import { StageSurroundings } from './StageSurroundings'
 import { getCommandScrollProgress } from '../animation/commandScroll'
@@ -227,22 +230,6 @@ function CameraFit({ focusRunning, reduced }: { focusRunning: boolean; reduced: 
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null)
   const chipFocus = useRef(0)
   const appliedFocus = useRef(0)
-  const depth = useRef(0)
-  const appliedDepth = useRef(0)
-  useEffect(() => {
-    const update = () => {
-      const amount = (id: string) => {
-        const top = document.getElementById(id)?.getBoundingClientRect().top ?? Infinity
-        return Math.max(0, Math.min(1, (window.innerHeight - top) / Math.max(1, window.innerHeight * 0.65)))
-      }
-      depth.current = amount('habits-rankings') * 0.75 + amount('habit-tracker') * 0.25
-      invalidate()
-    }
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('resize', update)
-    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update) }
-  }, [invalidate])
   useEffect(() => {
     const focus = (event: Event) => {
       chipFocus.current = reduced ? 0 : (event as CustomEvent<number>).detail
@@ -252,12 +239,9 @@ function CameraFit({ focusRunning, reduced }: { focusRunning: boolean; reduced: 
     return () => window.removeEventListener('chronos:chip-focus', focus)
   }, [invalidate, reduced])
   useEffect(() => {
-    const aspect = size.width / Math.max(1, size.height)
     let distance = 5.8
     const sample = new THREE.Vector3()
-    const tilt = -Math.PI * 0.42
     for (; distance < 20; distance += 0.1) {
-      appliedDepth.current = 0
       appliedFocus.current = 0
       camera.position.set(0, 1.45, distance)
       camera.lookAt(0, 0.72, 0)
@@ -287,16 +271,6 @@ function CameraFit({ focusRunning, reduced }: { focusRunning: boolean; reduced: 
     }
     const orbit = controls.current
     if (!orbit) return
-    const nextDepth = reduced ? depth.current : THREE.MathUtils.damp(appliedDepth.current, depth.current, 4, delta)
-    const dz = nextDepth - appliedDepth.current
-    if (Math.abs(dz) > 0.0001) {
-      camera.position.x += dz * 0.3
-      camera.position.y += dz * 0.15
-      camera.position.z += dz * 1.2
-      appliedDepth.current = nextDepth
-      orbit.update()
-      invalidate()
-    }
     const focus = reduced ? 0 : THREE.MathUtils.damp(appliedFocus.current, chipFocus.current, 5, delta)
     if (Math.abs(focus - appliedFocus.current) > 0.0001) {
       camera.position.x += focus - appliedFocus.current
@@ -466,6 +440,8 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
   }, [month])
   const pointer = useRef({ x: 0, y: 0 })
   const reaction = useRef(-Infinity)
+  const musicNodes = useRef<(HTMLButtonElement | null)[]>([])
+  const musicHovered = useRef(false)
   const quoteNodes = useRef<(HTMLDivElement | null)[]>([])
   const mobileQuoteNodes = useRef<(HTMLDivElement | null)[]>([])
   const previousCompletion = useRef(completion)
@@ -503,6 +479,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
         frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
         <ScrollMotion current={scrollCurrent} reduced={reduced} />
+        <MusicOrbitMotion nodes={musicNodes} hovered={musicHovered} reduced={reduced} />
         <OrbitingQuotes3D nodes={quoteNodes} mobileNodes={mobileQuoteNodes} reduced={reduced} scroll={scrollCurrent} />
         <CameraFit focusRunning={focusRunning} reduced={reduced} />
         <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} reaction={reaction} />
@@ -512,6 +489,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
       </Canvas>
     </StageBoundary>
     </div>
+    <AudioMemoryDeck nodes={musicNodes} hovered={musicHovered} />
     <QuoteOverlay nodes={quoteNodes} mobileNodes={mobileQuoteNodes} />
     <div className="stage-caption" ref={caption} aria-live="polite">{month + " · Drag to orbit · Select a day ring"}</div>
   </div>

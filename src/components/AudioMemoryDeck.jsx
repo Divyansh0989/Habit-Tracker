@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
 import available from 'virtual:music-inventory'
 import { musicTracks } from '../data/musicTracks'
-import '../styles/memory-shards.css'
+
 
 const time = seconds => {
   const s = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 }
 
-export function AudioMemoryDeck() {
+export function AudioMemoryDeck({ nodes, hovered }) {
   const root = useRef(null)
   const audio = useRef(null)
   const [index, setIndex] = useState(0)
@@ -58,10 +58,12 @@ export function AudioMemoryDeck() {
     if (el.paused) el.play().catch(() => setPlaying(false))
     else el.pause()
   }
-  return <div ref={root} className="beat-audio" aria-label="Music and memories">
-    <div className="memory-shards" aria-label="Spider-Man memories">
-      {musicTracks.map((t,i)=><button key={t.id} className={'memory-shard shard-'+i} aria-pressed={i===index} onClick={()=>select(i,true)}>
-        <span className="shard-index">{String(i+1).padStart(2,'0')} <i className="shard-wave" aria-hidden="true"/></span>
+  return <div ref={root} className="music-orbit-overlay" aria-label="Music and memories">
+    <div className="music-orbit-cards">
+      {musicTracks.map((t,i)=><button key={t.id} ref={el=>{nodes.current[i]=el}} className="music-orbit-card"
+        aria-pressed={i===index} onPointerEnter={()=>{hovered.current=true}} onPointerLeave={()=>{hovered.current=false}}
+        onFocus={()=>{hovered.current=true}} onBlur={()=>{hovered.current=false}} onClick={()=>select(i,true)}>
+        <span className="shard-index">{String(i+1).padStart(2,'0')} <span className={'shard-wave'+(i===index&&playing?' playing':'')} aria-hidden="true"><i/><i/><i/><i/></span></span>
         <strong>{t.title}</strong><small>{t.subtitle}</small>
       </button>)}
     </div>
