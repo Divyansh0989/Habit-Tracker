@@ -68,10 +68,14 @@ export function MusicOrbitMotion({ nodes, hovered, reduced }: {
       const lane = onRight ? ([0.15, 0.39, 0.63][[0, 1, 4].indexOf(i)] ?? 0.63) : ([0.29, 0.55][i - 2] ?? 0.55)
       const top = Math.max(48, Math.min(l.height - size.h - 95,
         l.height * lane + THREE.MathUtils.clamp((projectedY - l.height / 2) * 0.02, -6, 6) + Math.sin(theta * 2) * 3))
-      const crossing = Math.min(1, Math.abs(x) / 0.28)
+      // Transforms use overlay-local coordinates, so clear CSS rail offsets
+      // before applying the animated position (prevents double offsets/offscreen cards).
+      node.style.left = '0px'
+      node.style.right = 'auto'
+      node.style.top = '0px'
       node.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0) scale(' + (z < -0.5 ? 0.9 : 1) + ')'
-      node.style.opacity = String(crossing * (z < -0.5 ? 0.7 : 1))
-      node.style.pointerEvents = crossing > 0.2 ? 'auto' : 'none'
+      node.style.opacity = String(z < -0.5 ? 0.7 : 1)
+      node.style.pointerEvents = 'auto'
     }
   })
   return null
