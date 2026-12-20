@@ -129,11 +129,11 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
-    const pelvisY = rig.pelvis?.getWorldPosition(new THREE.Vector3()).y ?? box.min.y + size.y * 0.65
-    const pelvisHalfHeight = size.y * 0.085
-    const minY = Math.max(box.min.y, pelvisY - pelvisHalfHeight)
-    const maxY = Math.min(box.max.y, pelvisY + pelvisHalfHeight)
-    const maxAbsX = size.x * 0.19
+    const minY = box.min.y + size.y * 0.45
+    const maxY = box.min.y + size.y * 0.51
+    const pelvisY = (minY + maxY) * 0.5
+    const pelvisHalfHeight = (maxY - minY) * 0.5
+    const maxAbsX = size.x * 0.16
     const frontZThreshold = center.z + size.z * 0.01
     const flattenStrength = 0.98
     const vertexWorld = new THREE.Vector3()
