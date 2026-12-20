@@ -41,3 +41,8 @@
   }
   .mobile-quotes>div{position:absolute;inset:0;opacity:0;text-shadow:0 1px 5px #040507}
 }
+@media(max-width:767px){
+ .quote-overlay .orbit-quote{display:flex;width:clamp(88px,25vw,130px);font-size:10px;gap:3px;line-height:1.25}
+ .quote-overlay .orbit-quote i{width:4px}
+ .quote-overlay .mobile-quotes{display:none}
+}

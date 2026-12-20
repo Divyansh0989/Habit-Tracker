@@ -29,8 +29,14 @@ export function QuoteOverlay({ nodes, mobileNodes }: { nodes: QuoteRefs; mobileN
   </div>
 }
 
-type Rect = { left: number; top: number; right: number; bottom: number }
-const clearance = (a: Rect, b: Rect) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom)
+// Compress only the edges of the projection to keep labels inside the viewport.
+function softBound(value: number, min: number, max: number) {
+  const margin = Math.min(48, Math.max(0, (max - min) * 0.12))
+  if (max <= min) return min
+  if (value < min + margin) return min + margin + margin * Math.tanh((value - min - margin) / margin)
+  if (value > max - margin) return max - margin + margin * Math.tanh((value - max + margin) / margin)
+  return value
+}
 
 export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
   nodes: QuoteRefs
@@ -40,27 +46,25 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
 }) {
   const { camera, gl, invalidate } = useThree()
   const point = useMemo(() => new THREE.Vector3(), [])
-  const layout = useRef({ left: 0, top: 0, width: 1, height: 1, blocked: [] as Rect[], sizes: [] as { w: number; h: number }[], mobile: false })
-  const rect = useRef<Rect>({ left: 0, right: 0, top: 0, bottom: 0 })
-  const heroRect = useRef<Rect>({ left: 0, right: 0, top: 0, bottom: 0 })
+  const shell = useMemo(() => HERO_QUOTES.map((_, i) => {
+    const y = 1 - 2 * (i + 0.5) / HERO_QUOTES.length
+    const r = Math.sqrt(1 - y * y)
+    const angle = i * Math.PI * (3 - Math.sqrt(5))
+    return { x: Math.cos(angle) * r * 3.8, y: y * 2.3, z: Math.sin(angle) * r * 3 }
+  }), [])
+  const projected = useMemo(() => HERO_QUOTES.map(() => ({ x: 0, y: 0, z: 0, scale: 1, opacity: 1 })), [])
+  const layout = useRef({ left: 0, top: 0, width: 1, height: 1, viewWidth: 1, viewHeight: 1,
+    sizes: [] as { w: number; h: number }[] })
   useLayoutEffect(() => {
     const overlay = nodes.current[0]?.parentElement
-    const hero = overlay?.closest('.spatial-deck')
-    if (!overlay || !hero) return
+    if (!overlay) return
     const measure = () => {
       const bounds = overlay.getBoundingClientRect()
       const canvas = gl.domElement.getBoundingClientRect()
-      const relative = (r: DOMRect): Rect => ({
-        left: r.left - bounds.left, right: r.right - bounds.left,
-        top: r.top - bounds.top, bottom: r.bottom - bounds.top,
-      })
-      const blocked = Array.from(hero.querySelectorAll('.telemetry-chip,.stage-title,.deck-dock,.memory-shard,.audio-pill'))
-        .map(el => relative(el.getBoundingClientRect()))
       layout.current = {
         left: canvas.left - bounds.left, top: canvas.top - bounds.top,
-        width: canvas.width, height: canvas.height, blocked,
+        width: canvas.width, height: canvas.height, viewWidth: bounds.width, viewHeight: bounds.height,
         sizes: nodes.current.map(node => ({ w: node?.offsetWidth ?? 0, h: node?.offsetHeight ?? 0 })),
-        mobile: window.matchMedia('(max-width: 767px)').matches,
       }
       invalidate()
     }
@@ -74,48 +78,47 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
   }, [gl, invalidate, nodes])
 
   useFrame(({ clock }) => {
-    const { left, top, width, height, blocked, sizes, mobile } = layout.current
-    const time = reduced ? 0 : clock.elapsedTime
-    const fade = Math.max(0, Math.min(1, (1 - scroll.current) / 0.15))
-    if (mobile) {
-      const phase = time % 6
-      const active = Math.floor(time / 6) % HERO_QUOTES.length
-      const alpha = reduced ? 1 : Math.min(1, phase / 1.2, (6 - phase) / 1.2)
-      mobileNodes.current.forEach((node, i) => {
-        if (node) node.style.opacity = String(i === active ? alpha * fade : 0)
-      })
-      return
+    const l = layout.current
+    const angle = reduced ? 0 : clock.elapsedTime * 0.055
+    const cos = Math.cos(angle), sin = Math.sin(angle)
+    const tiltCos = Math.cos(0.14), tiltSin = Math.sin(0.14)
+    const fade = THREE.MathUtils.clamp((1 - scroll.current) / 0.15, 0, 1)
+    for (let i = 0; i < shell.length; i++) {
+      const p = shell[i], q = projected[i], size = l.sizes[i]
+      if (!size) continue
+      const x = p.x * cos + p.z * sin
+      const z = -p.x * sin + p.z * cos
+      const y = p.y * tiltCos - z * tiltSin + 0.72
+      const worldZ = p.y * tiltSin + z * tiltCos
+      const t = worldZ > 0.25 ? THREE.MathUtils.clamp((Math.abs(x) - 0.95) / 0.7, 0, 1) : 1
+      const occlusion = t * t * (3 - 2 * t)
+      const depth = THREE.MathUtils.clamp((worldZ + 3.2) / 6.4, 0, 1)
+      q.scale = 0.78 + depth * 0.28
+      q.opacity = (0.42 + depth * 0.54) * occlusion * fade
+      q.z = worldZ
+      point.set(x, y, worldZ).project(camera)
+      const halfW = size.w * q.scale / 2, halfH = size.h * q.scale / 2
+      q.x = softBound(l.left + (point.x + 1) * l.width / 2, halfW + 8, l.viewWidth - halfW - 8)
+      q.y = softBound(l.top + (1 - point.y) * l.height / 2, halfH + 46, l.viewHeight - halfH - 12)
     }
-    // Project a depth-varying shell into the stage overlay. Compress the horizontal
-    // projection to leave room for the perimeter instruments.
-    for (let i = 0; i < HERO_QUOTES.length; i++) {
-      const node = nodes.current[i]
-      if (!node) continue
-      const theta = i * Math.PI * 2 / 9 + time * 0.055
-      const radius = 3.2 + (i % 3) * 0.7
-      const z = Math.cos(theta) * radius * 0.6 - 0.45
-      point.set(Math.sin(theta) * radius, -1.6 + ((i * 4) % 9) / 8 * 3.9 + Math.sin(time * 0.7 + i) * (reduced ? 0 : 0.07), z).project(camera)
-      const x = left + width / 2 + point.x * width / 2 * 0.72
-      const y = top + (1 - point.y) * height / 2
-      const halfW = (sizes[i]?.w ?? 0) / 2
-      const halfH = (sizes[i]?.h ?? 0) / 2
-      const bounds = rect.current
-      bounds.left = x - halfW; bounds.right = x + halfW
-      bounds.top = y - halfH; bounds.bottom = y + halfH
-      const center = left + width / 2
-      const heroHalf = width * 0.16
-      const hero = heroRect.current
-      hero.left = center - heroHalf; hero.right = center + heroHalf
-      hero.top = top + height * 0.04; hero.bottom = top + height * 0.94
-      let room = Math.min(bounds.left - 12, left * 2 + width - 12 - bounds.right,
-        bounds.top - 48, top + height - 36 - bounds.bottom, clearance(bounds, hero) - 8)
-      for (const box of blocked) room = Math.min(room, clearance(bounds, box) - 8)
-      const clear = Math.max(0, Math.min(1, room / 24))
-      const life = (time + i * 1.7) % 15
-      const envelope = reduced ? 0.8 : Math.max(0, Math.min(1, life / 2.4, (15 - life) / 3))
-      const depth = z < -0.5 ? Math.max(0.45, 1 + (z + 0.5) * 0.13) : 1
-      node.style.transform = 'translate3d(' + (x - halfW) + 'px,' + (y - halfH) + 'px,0) scale(' + (z < -0.5 ? 0.9 : 1) + ')'
-      node.style.opacity = String(0.92 * envelope * depth * fade * clear)
+    // Separate projected labels vertically when their screen rectangles intersect.
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < projected.length; i++) for (let j = i + 1; j < projected.length; j++) {
+        const a = projected[i], b = projected[j], sa = l.sizes[i], sb = l.sizes[j]
+        if (!sa || !sb) continue
+        const dx = (sa.w * a.scale + sb.w * b.scale) / 2 + 5
+        const dy = (sa.h * a.scale + sb.h * b.scale) / 2 + 5
+        if (Math.abs(a.x - b.x) >= dx || Math.abs(a.y - b.y) >= dy) continue
+        const push = (dy - Math.abs(a.y - b.y)) / 2 * (a.y <= b.y ? 1 : -1)
+        a.y = Math.max(sa.h * a.scale / 2 + 46, a.y - push)
+        b.y = Math.min(l.viewHeight - sb.h * b.scale / 2 - 12, b.y + push)
+      }
+    }
+    for (let i = 0; i < projected.length; i++) {
+      const node = nodes.current[i], q = projected[i], size = l.sizes[i]
+      if (!node || !size) continue
+      node.style.transform = 'translate3d(' + (q.x - size.w / 2) + 'px,' + (q.y - size.h / 2) + 'px,0) scale(' + q.scale + ')'
+      node.style.opacity = String(q.opacity)
     }
   })
   return null
