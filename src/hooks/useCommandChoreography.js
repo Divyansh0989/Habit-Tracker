@@ -16,6 +16,14 @@ export function useCommandChoreography(root) {
       const p = getCommandScrollProgress()
       const overview = media.matches ? Number(p < 0.42) : 1 - clamp((p - 0.28) / 0.17)
       const audio = media.matches ? Number(p >= 0.42 && p < 0.95) : clamp((p - 0.42) / 0.1) * (1 - clamp((p - 0.85) / 0.15))
+      const pageRange = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      const depth = clamp(window.scrollY / pageRange)
+      const depthLabel = element.querySelector('.scroll-depth')
+      if (depthLabel) depthLabel.textContent = String(Math.round(depth * 100)).padStart(2, '0') + '%'
+      const cueFade = media.matches ? Number(p < 0.95) : 1 - clamp((p - 0.8) / 0.2)
+      element.style.setProperty('--cue-fade', String(cueFade))
+      const cue = element.querySelector('.stage-scroll-cue')
+      if (cue) cue.inert = cueFade < 0.5
       element.style.setProperty('--zone-progress', String(p))
       element.style.setProperty('--overview-fade', String(overview))
       element.style.setProperty('--audio-fade', String(audio))
@@ -34,11 +42,12 @@ export function useCommandChoreography(root) {
     const setup = () => {
       context?.revert()
       if (!media.matches) context = gsap.context(() => {
-        const deck = element.querySelector('.archive-lower-deck')
-        gsap.fromTo('.deck-beam', { scaleX: 0 }, {
-          scaleX: 1, transformOrigin: 'left center', ease: 'none',
-          scrollTrigger: { trigger: deck, start: 'top 95%', end: 'top 65%', scrub: true, invalidateOnRefresh: true },
-        })
+        for (const zone of element.querySelectorAll('.corridor-zone')) {
+          gsap.fromTo(zone.querySelectorAll('.corridor-wing'),
+            { y: 24, opacity: 0, '--wing-reveal': 0 },
+            { y: 0, opacity: 1, '--wing-reveal': 1, ease: 'none',
+              scrollTrigger: { trigger: zone, start: 'top 85%', end: 'top 65%', scrub: true, invalidateOnRefresh: true } })
+        }
       }, element)
       sync()
       refresh()
@@ -59,7 +68,7 @@ export function useCommandChoreography(root) {
       window.removeEventListener('chronos:stage-ready', refresh)
       media.removeEventListener('change', setup)
       context?.revert()
-      for (const p of ['--zone-progress','--overview-fade','--audio-fade','--music-visibility','--stage-fade','--stage-interaction','--shards-motion','--rail-progress']) element.style.removeProperty(p)
+      for (const p of ['--cue-fade','--zone-progress','--overview-fade','--audio-fade','--music-visibility','--stage-fade','--stage-interaction','--shards-motion','--rail-progress']) element.style.removeProperty(p)
     }
   }, [root])
 }

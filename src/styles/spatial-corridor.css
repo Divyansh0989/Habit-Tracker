@@ -105,3 +105,65 @@
 .music-orbit-card .shard-wave.playing i:nth-child(2){animation-delay:-.3s}
 .music-orbit-card .shard-wave.playing i:nth-child(3){animation-delay:-.5s}
 @media(prefers-reduced-motion:reduce){.music-orbit-card .shard-wave.playing i{animation:none}}
+/* Balanced instruments and viewfinder framing on the command stage. */
+.stage-frame{position:absolute;inset:52px 14px 12px;pointer-events:none}
+.stage-frame i{position:absolute;width:16px;height:16px;border-color:rgba(255,255,255,.18);border-style:solid;border-width:0}
+.stage-frame i:nth-child(1){top:0;left:0;border-top-width:1px;border-left-width:1px}
+.stage-frame i:nth-child(2){top:0;right:0;border-top-width:1px;border-right-width:1px}
+.stage-frame i:nth-child(3){bottom:0;left:0;border-bottom-width:1px;border-left-width:1px}
+.stage-frame i:nth-child(4){bottom:0;right:0;border-bottom-width:1px;border-right-width:1px}
+.system-quick-nav,.stage-scroll-cue{
+ position:absolute;pointer-events:auto;color:#a5b6c8;font:500 10px var(--font-mono);
+ letter-spacing:.04em;font-variant-numeric:tabular-nums
+}
+.system-quick-nav{
+ top:58px;right:clamp(48px,4.5vw,76px);display:flex;align-items:center;gap:7px;
+ border:1px solid rgba(159,176,196,.2);background:rgba(10,14,20,.78);border-radius:20px;padding:7px 12px
+}
+.system-quick-nav i,.streak-dots i{width:6px;height:6px;border-radius:50%;background:#4ecdc4}
+.system-quick-nav i{box-shadow:0 0 7px rgba(78,205,196,.65);animation:status-pulse 3s ease-in-out infinite}
+.system-quick-nav span,.system-quick-nav b{color:#4ecdc4}
+.stage-scroll-cue{
+ right:clamp(48px,4.5vw,76px);bottom:22px;display:flex;align-items:center;gap:10px;
+ background:transparent;border:0;padding:4px 0
+}
+.stage-scroll-cue span{display:grid;text-align:left;gap:3px}
+.stage-scroll-cue b{font-weight:400;color:#718398;font-size:9px}
+.stage-scroll-cue strong{color:#4ecdc4;font-weight:500}
+.scroll-chevron{width:9px;height:9px;border:solid #4ecdc4;border-width:0 1px 1px 0;transform:rotate(45deg);animation:cue-down 2.4s ease-in-out infinite}
+.streak-dots{display:flex;gap:5px;margin-top:4px}
+.streak-dots i{width:7px;height:7px;background:#34424e}
+.streak-dots i.lit{background:#4ecdc4;box-shadow:0 0 5px rgba(78,205,196,.35)}
+@keyframes status-pulse{50%{opacity:.55}}
+@keyframes cue-down{50%{translate:0 3px}}
+@media(min-width:1024px){
+ .spatial-deck .deck-hero{height:160vh;min-height:0}
+ .spatial-deck .deck-chips .chip-focus,.spatial-deck .deck-chips .chip-reading{top:18%}
+ .spatial-deck .deck-chips .chip-timer,.spatial-deck .deck-chips .chip-streak{top:42%}
+ .spatial-deck .deck-chips .chip-wellness,.spatial-deck .deck-chips .chip-schedule{top:68%}
+ .spatial-deck .archive-lower-deck{padding:2rem clamp(24px,3vw,48px) 4rem}
+ .spatial-deck .lower-deck-heading{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,38vw) minmax(0,1fr);
+  gap:24px;width:100%;pointer-events:none
+ }
+ .lower-deck-heading h2{grid-column:1;margin:0}
+ .spatial-deck .lower-deck-heading button{grid-column:3;justify-self:end;pointer-events:auto}
+ .spatial-deck .corridor-zone{margin-top:16px}
+}
+.spatial-deck .corridor-wing{position:relative}
+.spatial-deck .corridor-wing:before{
+ content:'';position:absolute;top:-8px;left:0;width:100%;height:1px;pointer-events:none;
+ background:linear-gradient(90deg,#4ecdc4,rgba(78,205,196,.14));
+ transform:scaleX(var(--wing-reveal,1));transform-origin:left center
+}
+@media(max-width:767px){
+ .system-quick-nav{top:50px;right:10px;padding:5px 7px;font-size:8px;gap:4px}
+ .stage-scroll-cue,.stage-frame{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .system-quick-nav i,.scroll-chevron{animation:none}
+}
+@media(min-width:1024px){
+ .spatial-deck .deck-hero{height:140vh}
+}
+.deck-sticky > .stage-scroll-cue{z-index:4;opacity:var(--cue-fade,1)}

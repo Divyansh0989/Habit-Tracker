@@ -63,7 +63,8 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
   })), [heroVolumes])
   const projected = useMemo(() => HERO_QUOTES.map(() => ({ x: 0, y: 0, z: 0, scale: 1, opacity: 1 })), [])
   const layout = useRef({ left: 0, top: 0, width: 1, height: 1, viewWidth: 1, viewHeight: 1,
-    sizes: [] as { w: number; h: number }[] })
+    sizes: [] as { w: number; h: number }[],
+    controls: [] as { left: number; right: number; top: number; bottom: number }[] })
   useLayoutEffect(() => {
     const overlay = nodes.current[0]?.parentElement
     if (!overlay) return
@@ -74,6 +75,13 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
         left: canvas.left - bounds.left, top: canvas.top - bounds.top,
         width: canvas.width, height: canvas.height, viewWidth: bounds.width, viewHeight: bounds.height,
         sizes: nodes.current.map(node => ({ w: node?.offsetWidth ?? 0, h: node?.offsetHeight ?? 0 })),
+        controls: Array.from(overlay.closest('.spatial-deck')?.querySelectorAll(
+          '.telemetry-chip,.stage-title,.deck-dock,.system-quick-nav,.stage-scroll-cue'
+        ) ?? []).map(node => {
+          const rect = node.getBoundingClientRect()
+          return { left:rect.left-bounds.left, right:rect.right-bounds.left,
+            top:rect.top-bounds.top, bottom:rect.bottom-bounds.top }
+        }),
       }
       invalidate()
     }
@@ -81,9 +89,20 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
     observer.observe(overlay)
     observer.observe(gl.domElement)
     nodes.current.forEach(node => { if (node) observer.observe(node) })
+    let nearStage = window.scrollY < window.innerHeight * 0.4
+    const onScroll = () => {
+      const near = window.scrollY < window.innerHeight * 0.4
+      if (near && !nearStage) measure()
+      nearStage = near
+    }
     window.addEventListener('resize', measure)
+    window.addEventListener('scroll', onScroll, { passive:true })
     measure()
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure) }
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', onScroll)
+    }
   }, [gl, invalidate, nodes])
 
   useFrame(({ clock }) => {
@@ -146,6 +165,11 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
       const halfW = size.w * q.scale / 2, halfH = size.h * q.scale / 2
       let clearance = Infinity
       for (const bounds of silhouette) {
+        const gap = Math.max(bounds.left - (q.x + halfW), (q.x - halfW) - bounds.right,
+          bounds.top - (q.y + halfH), (q.y - halfH) - bounds.bottom)
+        clearance = Math.min(clearance, gap)
+      }
+      for (const bounds of l.controls) {
         const gap = Math.max(bounds.left - (q.x + halfW), (q.x - halfW) - bounds.right,
           bounds.top - (q.y + halfH), (q.y - halfH) - bounds.bottom)
         clearance = Math.min(clearance, gap)

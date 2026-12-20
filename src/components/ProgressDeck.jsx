@@ -33,7 +33,7 @@ function TrackerWing({ m, start, end, onToggle, onEdit, onDelete }) {
   </table></div>
 }
 
-export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew, onEdit, onDelete, trackerExtra }) {
+export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew, onEdit, onDelete, trackerExtra, analyticsLeft, analyticsRight }) {
   const m=useMemo(()=>getHabitMetrics(habits,edits,month),[habits,edits,month])
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
   return <>
@@ -42,6 +42,7 @@ export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew
         <div className="progress-heading"><div><small>CHRONOS ATLAS / ANALYTICS</small><h2>Progress Deck</h2></div><span>{monthLabel}</span></div>
         <Panel title="Weekly Progress"><Bars values={m.weekly}/></Panel>
         <Panel title="Daily Progress"><Bars values={m.daily} daily/></Panel>
+        {analyticsLeft}
       </div>
       <div className="corridor-space" aria-hidden="true"/>
       <div className="corridor-wing">
@@ -58,6 +59,7 @@ export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew
           <tbody>{m.rows.map(row=><tr key={row.id}><td>{row.name}</td><td>{row.done}</td><td>{m.days-row.done}</td><td>{Math.round(row.done/m.days*100)}%</td></tr>)}</tbody></table></div>
           {!m.rows.length&&<p>No habits yet. Add one in the tracker below.</p>}
         </Panel>
+        {analyticsRight}
       </div>
     </section>
     <section className="corridor-zone habit-grid-section" id="habit-tracker" aria-label="Habit Tracker">
