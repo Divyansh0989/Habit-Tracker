@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
+import { OrbitControls, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import { AudioMemoryDeck } from './AudioMemoryDeck'
@@ -17,6 +17,10 @@ const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.65
 const DAIS_TOP_Y = -1.5
+const LEFT_ARM_DROP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.05)
+const RIGHT_ARM_DROP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 1.05)
+const LEFT_FOREARM_BEND = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.18)
+const RIGHT_FOREARM_BEND = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.18)
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -64,8 +68,17 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   const gl = useThree(s => s.gl)
   const group = useRef<THREE.Group>(null)
   const smoothPointer = useRef({ x: 0, y: 0 })
-  const armRestPose = useRef<{ left: THREE.Quaternion; right: THREE.Quaternion } | null>(null)
-  const { actions, names } = useAnimations(gltf.animations, group)
+  const armRestPose = useRef<{
+    skin: THREE.SkinnedMesh
+    left: THREE.Bone
+    right: THREE.Bone
+    leftForearm?: THREE.Bone
+    rightForearm?: THREE.Bone
+    leftRest: THREE.Quaternion
+    rightRest: THREE.Quaternion
+    leftForearmRest?: THREE.Quaternion
+    rightForearmRest?: THREE.Quaternion
+  } | null>(null)
   const normalized = useMemo(() => {
     const sourceBones: string[] = []
     const sourceSkins: string[] = []
@@ -144,7 +157,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
   }, [gltf.scene, gl])
   useEffect(() => {
     const { skin, leftArm, rightArm, leftForearm, rightForearm } = normalized.rig
-    if (!leftArm || !rightArm) return
+    if (!skin || !leftArm || !rightArm) return
     const boundLeftArm = skin?.skeleton.bones.find(bone => bone.name === 'mixamorig:LeftArm_09')
     console.info('[SPIDERMAN LEFT ARM BIND CHECK]', boundLeftArm === leftArm)
     const logBone = (bone: THREE.Bone | undefined) => bone && ({
@@ -156,40 +169,16 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       leftArm: logBone(leftArm), rightArm: logBone(rightArm),
       leftForearm: logBone(leftForearm), rightForearm: logBone(rightForearm),
     })
-    armRestPose.current = { left: leftArm.quaternion.clone(), right: rightArm.quaternion.clone() }
-
-    const applyWorldRotation = (bone: THREE.Bone, qWorld: THREE.Quaternion) => {
-      const parent = bone.parent
-      if (!parent) return
-      parent.updateWorldMatrix(true, false)
-      const parentWorldQ = parent.getWorldQuaternion(new THREE.Quaternion())
-      const currentWorldQ = bone.getWorldQuaternion(new THREE.Quaternion())
-      const targetWorldQ = qWorld.clone().multiply(currentWorldQ)
-      bone.quaternion.copy(parentWorldQ.invert().multiply(targetWorldQ))
-      bone.updateMatrixWorld(true)
+    for (const bone of [leftArm, rightArm, leftForearm, rightForearm]) {
+      if (bone) bone.matrixAutoUpdate = true
     }
-    normalized.obj.updateMatrixWorld(true)
-    const dropAngle = 0.78
-    const worldZ = new THREE.Vector3(0, 0, 1)
-    const leftDirection = leftForearm
-      ? leftForearm.getWorldPosition(new THREE.Vector3()).sub(leftArm.getWorldPosition(new THREE.Vector3()))
-      : new THREE.Vector3(-1, 0, 0)
-    const rightDirection = rightForearm
-      ? rightForearm.getWorldPosition(new THREE.Vector3()).sub(rightArm.getWorldPosition(new THREE.Vector3()))
-      : new THREE.Vector3(1, 0, 0)
-    // Opposite Z signs lower the left and right arms toward -Y from their mirrored A-pose directions.
-    applyWorldRotation(leftArm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(leftDirection.x || -1) * dropAngle))
-    applyWorldRotation(rightArm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(rightDirection.x || 1) * dropAngle))
-    const leftForearmDirection = leftForearm
-      ? leftForearm.getWorldPosition(new THREE.Vector3()).sub(leftArm.getWorldPosition(new THREE.Vector3()))
-      : new THREE.Vector3(-1, 0, 0)
-    const rightForearmDirection = rightForearm
-      ? rightForearm.getWorldPosition(new THREE.Vector3()).sub(rightArm.getWorldPosition(new THREE.Vector3()))
-      : new THREE.Vector3(1, 0, 0)
-    if (leftForearm) applyWorldRotation(leftForearm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(leftForearmDirection.x || -1) * 0.18))
-    if (rightForearm) applyWorldRotation(rightForearm, new THREE.Quaternion().setFromAxisAngle(worldZ, -Math.sign(rightForearmDirection.x || 1) * 0.18))
-    skin?.skeleton.update()
-    console.info('[SPIDERMAN ARM POSE APPLIED]', { leftArm: leftArm.name, rightArm: rightArm.name, dropAngle })
+    armRestPose.current = {
+      skin, left: leftArm, right: rightArm,
+      leftForearm, rightForearm,
+      leftRest: leftArm.quaternion.clone(), rightRest: rightArm.quaternion.clone(),
+      leftForearmRest: leftForearm?.quaternion.clone(), rightForearmRest: rightForearm?.quaternion.clone(),
+    }
+    console.info('[SPIDERMAN ARM POSE ARMED]', { left: leftArm.name, right: rightArm.name, dropRadians: 1.05 })
   }, [normalized])
   useEffect(() => {
     window.dispatchEvent(new Event('chronos:stage-ready'))
@@ -202,12 +191,6 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       }
     })
   }, [normalized])
-  useEffect(() => {
-    if (reduced || !names.length) return
-    const action = actions[names[0]]
-    action?.reset().play()
-    return () => { action?.stop() }
-  }, [actions, names, reduced])
   useFrame(({ clock }, delta) => {
     if (!group.current) return
     const smooth = smoothPointer.current
@@ -239,6 +222,27 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     } else if (!reduced) {
       group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, (focusRunning ? 0.045 : 0) - smooth.y * 0.12, 14, delta)
       group.current.rotation.y = THREE.MathUtils.damp(group.current.rotation.y, MODEL_Y_ROTATION + smooth.x * 0.32 + 0.18 * scroll, 14, delta)
+    }
+    // Reapply from the saved bind pose so an external update cannot restore the A-pose.
+    const armPose = armRestPose.current
+    if (armPose) {
+      armPose.left.matrixAutoUpdate = true
+      armPose.right.matrixAutoUpdate = true
+      armPose.left.quaternion.copy(armPose.leftRest).multiply(LEFT_ARM_DROP)
+      armPose.right.quaternion.copy(armPose.rightRest).multiply(RIGHT_ARM_DROP)
+      armPose.left.updateMatrixWorld(true)
+      armPose.right.updateMatrixWorld(true)
+      if (armPose.leftForearm && armPose.leftForearmRest) {
+        armPose.leftForearm.matrixAutoUpdate = true
+        armPose.leftForearm.quaternion.copy(armPose.leftForearmRest).multiply(LEFT_FOREARM_BEND)
+        armPose.leftForearm.updateMatrixWorld(true)
+      }
+      if (armPose.rightForearm && armPose.rightForearmRest) {
+        armPose.rightForearm.matrixAutoUpdate = true
+        armPose.rightForearm.quaternion.copy(armPose.rightForearmRest).multiply(RIGHT_FOREARM_BEND)
+        armPose.rightForearm.updateMatrixWorld(true)
+      }
+      armPose.skin.skeleton.update()
     }
   })
   return <group ref={group} position={[0, DAIS_TOP_Y, 0]}>
