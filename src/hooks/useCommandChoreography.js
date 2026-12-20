@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { getCommandScrollProgress } from '../animation/commandScroll'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -8,41 +9,35 @@ export function useCommandChoreography(root) {
   useLayoutEffect(() => {
     const element = root.current
     if (!element) return
-    const scene = element.querySelector('.deck-scene')
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     let context
-    const clear = () => {
-      context?.revert()
-      element.style.removeProperty('--rail-progress')
-      for (const property of ['--wordmark-scale', '--wordmark-opacity']) {
-        scene?.style.removeProperty(property)
-      }
+    let mounted = true
+    let refreshFrame = 0
+    const sync = () => {
+      const atTop = window.scrollY <= 4
+      const progress = media.matches || atTop ? 0 : getCommandScrollProgress()
+      element.style.setProperty('--zone-progress', String(progress))
+      element.style.setProperty('--zone-fade', String(Math.max(0, 1 - progress * 1.15)))
+      element.style.setProperty('--zone-events', progress > 0.65 ? 'none' : 'auto')
+      element.style.setProperty('--rail-progress', String(progress))
     }
-    const setup = () => {
-      clear()
+    const refresh = () => {
+      if (!mounted) return
+      cancelAnimationFrame(refreshFrame)
+      refreshFrame = requestAnimationFrame(() => {
+        if (!mounted) return
+        sync()
+        ScrollTrigger.refresh()
+      })
+    }
+    const setupDeck = () => {
+      context?.revert()
       if (media.matches) return
       context = gsap.context(() => {
-        const hero = element.querySelector('.deck-hero')
         const deck = element.querySelector('.archive-lower-deck')
-        const state = { value: 0 }
-        const sync = () => {
-          const p = state.value
-          element.style.setProperty('--rail-progress', String(p))
-          scene?.style.setProperty('--wordmark-scale', String(1 + 0.08 * p))
-          scene?.style.setProperty('--wordmark-opacity', String(1 - 0.85 * p))
-        }
-        const transition = gsap.timeline({
-          scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.8, invalidateOnRefresh: true },
-        })
-        transition.to(state, { value: 1, duration: 1, ease: 'none', onUpdate: sync }, 0)
-        // On small screens chips sit in the document flow and remain available.
-        if (window.matchMedia('(min-width: 768px)').matches) {
-          transition.to('.telemetry-chip.left', { x: -36, y: -24, '--chip-fade': 0, visibility: 'hidden', duration: 0.45, ease: 'none' }, 0)
-          transition.to('.telemetry-chip.right', { x: 36, y: -24, '--chip-fade': 0, visibility: 'hidden', duration: 0.45, ease: 'none' }, 0)
-        }
         gsap.fromTo('.deck-beam', { scaleX: 0 }, {
           scaleX: 1, transformOrigin: 'left center', ease: 'none',
-          scrollTrigger: { trigger: deck, start: 'top 95%', end: 'top 65%', scrub: true },
+          scrollTrigger: { trigger: deck, start: 'top 95%', end: 'top 65%', scrub: true, invalidateOnRefresh: true },
         })
         const reveal = (selector, trigger, y, stagger) => {
           if (!element.querySelector(selector)) return
@@ -60,20 +55,28 @@ export function useCommandChoreography(root) {
             scrollTrigger: { trigger: element.querySelector('.archive-lower-deck .table-wrap'), start: 'top 90%', once: true },
           })
         }
-        sync()
       }, element)
     }
-    setup()
-    media.addEventListener('change', setup)
-    // Rebuild desktop-only chip tweens when crossing the responsive breakpoint.
-    const desktop = window.matchMedia('(min-width: 768px)')
-    desktop.addEventListener('change', setup)
-    window.addEventListener('load', ScrollTrigger.refresh)
+    const changeMotion = () => { setupDeck(); sync(); refresh() }
+    sync()
+    setupDeck()
+    window.addEventListener('scroll', sync, { passive: true })
+    window.addEventListener('resize', sync)
+    window.addEventListener('load', refresh)
+    window.addEventListener('chronos:stage-ready', refresh)
+    media.addEventListener('change', changeMotion)
+    document.fonts?.ready.then(refresh)
+    refresh()
     return () => {
-      media.removeEventListener('change', setup)
-      desktop.removeEventListener('change', setup)
-      window.removeEventListener('load', ScrollTrigger.refresh)
-      clear()
+      mounted = false
+      cancelAnimationFrame(refreshFrame)
+      window.removeEventListener('scroll', sync)
+      window.removeEventListener('resize', sync)
+      window.removeEventListener('load', refresh)
+      window.removeEventListener('chronos:stage-ready', refresh)
+      media.removeEventListener('change', changeMotion)
+      context?.revert()
+      for (const property of ['--zone-progress', '--zone-fade', '--zone-events', '--rail-progress']) element.style.removeProperty(property)
     }
   }, [root])
 }

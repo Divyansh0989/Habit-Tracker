@@ -671,3 +671,31 @@ h1,.module-wordmark,.deck-scene .spiderman-stage:before{
   .deck-hero .deck-dock button{padding:0 8px;height:34px}
   .deck-hero .deck-dock span{font-size:11px}
 }
+
+/* Zone 1 is entirely reversible. Scroll writes these variables in both directions. */
+@media(min-width:768px){
+  .deck-hero .stage-title,.deck-hero .deck-tethers,.deck-hero .deck-dock,
+  .deck-hero .stage-calibration,.deck-hero .telemetry-chip{
+    opacity:var(--zone-fade,1);visibility:visible
+  }
+  .deck-hero .telemetry-chip,.deck-hero .deck-dock{
+    pointer-events:var(--zone-events,auto)
+  }
+  .deck-hero .telemetry-chip{
+    translate:calc(var(--chip-direction,0) * 36px * var(--zone-progress,0)) calc(-24px * var(--zone-progress,0));
+    animation:none
+  }
+  .deck-hero .telemetry-chip.left{--chip-direction:-1}
+  .deck-hero .telemetry-chip.right{--chip-direction:1}
+  .deck-scene .stage-canvas-wrap,.deck-scene .speech-display{
+    opacity:calc(1 - .9 * var(--zone-progress,0));visibility:visible;
+    pointer-events:var(--zone-events,auto)
+  }
+  .deck-scene .spiderman-stage:before{
+    opacity:calc(1 - .85 * var(--zone-progress,0));
+    transform:translate(-50%,-50%) scale(calc(1 + .08 * var(--zone-progress,0)))
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .deck-hero .telemetry-chip{translate:none}
+}

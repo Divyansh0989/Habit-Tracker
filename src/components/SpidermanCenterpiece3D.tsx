@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { StageSurroundings } from './StageSurroundings'
 import { HabitBand } from './HabitBand'
+import { getCommandScrollProgress } from '../animation/commandScroll'
 
 // Use Math.PI if facing backward, or ±Math.PI / 2 if facing sideways.
 const MODEL_Y_ROTATION = -0.18
@@ -133,6 +134,9 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       breathEuler: new THREE.Euler(), turnEuler: new THREE.Euler(),
       scale: size.y > 0 ? HERO_HEIGHT / size.y : 1, offset: [-center.x, -box.min.y, -center.z] as [number, number, number] }
   }, [gltf.scene, gl])
+  useEffect(() => {
+    window.dispatchEvent(new Event('chronos:stage-ready'))
+  }, [normalized])
   useEffect(() => () => {
     normalized.obj.traverse(node => {
       if (node instanceof THREE.Mesh) {
@@ -414,34 +418,21 @@ function SpeechHUD({ line, reduced }: { line: string; reduced: boolean }) {
   </aside>
 }
 
-function ScrollMotion({ current, wrapper, hud, reduced }: {
+function ScrollMotion({ current, reduced }: {
   current: React.RefObject<number>
-  wrapper: React.RefObject<HTMLDivElement | null>
-  hud: React.RefObject<HTMLDivElement | null>
   reduced: boolean
 }) {
   const target = useRef(0)
-  const applied = useRef(-1)
-  const interactive = useRef(true)
   const invalidate = useThree(s => s.invalidate)
   useEffect(() => {
     if (reduced) {
       target.current = current.current = 0
-      if (wrapper.current) {
-        wrapper.current.style.opacity = '1'
-        wrapper.current.style.pointerEvents = 'auto'
-      }
-      applied.current = -1
-      if (hud.current) hud.current.style.opacity = '1'
       invalidate()
       return
     }
     const update = () => {
-      const next = Math.max(0, Math.min(window.scrollY / Math.max(window.innerHeight, 1), 1))
-      if (next !== target.current || applied.current < 0) {
-        target.current = next
-        invalidate()
-      }
+      target.current = getCommandScrollProgress()
+      invalidate()
     }
     update()
     window.addEventListener('scroll', update, { passive: true })
@@ -450,25 +441,12 @@ function ScrollMotion({ current, wrapper, hud, reduced }: {
       window.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
     }
-  }, [current, wrapper, hud, reduced, invalidate])
+  }, [current, reduced, invalidate])
   useFrame((_, delta) => {
     if (reduced) return
     const difference = target.current - current.current
     current.current = Math.abs(difference) < 0.0001 ? target.current
       : current.current + difference * (1 - Math.pow(0.92, Math.min(delta, 0.1) * 60))
-    if (applied.current !== current.current) {
-      applied.current = current.current
-      const opacity = 1 - 0.9 * current.current
-      if (wrapper.current) {
-        wrapper.current.style.opacity = String(opacity)
-        const enabled = current.current <= 0.98
-        if (interactive.current !== enabled) {
-          interactive.current = enabled
-          wrapper.current.style.pointerEvents = enabled ? 'auto' : 'none'
-        }
-      }
-      if (hud.current) hud.current.style.opacity = String(opacity)
-    }
     if (Math.abs(target.current - current.current) > 0.0001) invalidate()
   }, -2)
   return null
@@ -479,8 +457,6 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
   const [paused, setPaused] = useState(false)
   const hovered = useRef(false)
   const stage = useRef<HTMLDivElement>(null)
-  const wrapper = useRef<HTMLDivElement>(null)
-  const hud = useRef<HTMLDivElement>(null)
   const scrollCurrent = useRef(0)
   const caption = useRef<HTMLDivElement>(null)
   const onHover = React.useCallback((label: string) => {
@@ -547,13 +523,13 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
     return () => media.removeEventListener('change', change)
   }, [])
   return <div className="spiderman-stage" ref={stage}>
-    <div className="stage-canvas-wrap" ref={wrapper}>
+    <div className="stage-canvas-wrap">
     <StageBoundary fallback={fallback}>
       <Canvas camera={{ position: [0, 1.45, 5.1], fov: 37 }} dpr={[1.25, 2]} shadows={false}
         onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.32 }}
         frameloop={reduced || paused ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
-        <ScrollMotion current={scrollCurrent} wrapper={wrapper} hud={hud} reduced={reduced} />
+        <ScrollMotion current={scrollCurrent} reduced={reduced} />
         <CameraFit scrollCurrent={scrollCurrent} focusRunning={focusRunning} reduced={reduced} />
         <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} />
         <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={!paused} />
@@ -562,7 +538,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, focusRunning, q
       </Canvas>
     </StageBoundary>
     </div>
-    <div className="speech-display" ref={hud}><SpeechHUD line={line} reduced={reduced} />
+    <div className="speech-display"><SpeechHUD line={line} reduced={reduced} />
       <button className="speech-next" onClick={nextLine} aria-label="Next motivation line">Next signal →</button></div>
     <div className="stage-caption" ref={caption} aria-live="polite">{month + ' · Drag to orbit · Select a day ring'}</div>
   </div>
