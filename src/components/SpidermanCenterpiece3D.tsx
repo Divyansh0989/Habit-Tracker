@@ -130,12 +130,12 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
     const pelvisY = rig.pelvis?.getWorldPosition(new THREE.Vector3()).y ?? box.min.y + size.y * 0.65
-    const pelvisHalfHeight = size.y * 0.065
+    const pelvisHalfHeight = size.y * 0.085
     const minY = Math.max(box.min.y, pelvisY - pelvisHalfHeight)
     const maxY = Math.min(box.max.y, pelvisY + pelvisHalfHeight)
-    const maxAbsX = size.x * 0.13
+    const maxAbsX = size.x * 0.19
     const frontZThreshold = center.z + size.z * 0.01
-    const flattenStrength = 0.9
+    const flattenStrength = 0.98
     const vertexWorld = new THREE.Vector3()
     const worldToLocal = new THREE.Matrix4()
     obj.traverse(node => {
@@ -150,10 +150,12 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
         const inY = vertexWorld.y >= minY && vertexWorld.y <= maxY
         const inX = Math.abs(vertexWorld.x - center.x) <= maxAbsX
         if (!inY || !inX || vertexWorld.z <= frontZThreshold) continue
-        const yFalloff = THREE.MathUtils.clamp(1 - Math.abs(vertexWorld.y - pelvisY) / pelvisHalfHeight, 0, 1)
-        const xFalloff = THREE.MathUtils.clamp(1 - Math.abs(vertexWorld.x - center.x) / maxAbsX, 0, 1)
-        const smoothY = yFalloff * yFalloff * (3 - 2 * yFalloff)
-        const smoothX = xFalloff * xFalloff * (3 - 2 * xFalloff)
+        const yRatio = Math.abs(vertexWorld.y - pelvisY) / pelvisHalfHeight
+        const xRatio = Math.abs(vertexWorld.x - center.x) / maxAbsX
+        const yEdge = THREE.MathUtils.clamp((yRatio - 0.7) / 0.3, 0, 1)
+        const xEdge = THREE.MathUtils.clamp((xRatio - 0.7) / 0.3, 0, 1)
+        const smoothY = 1 - yEdge * yEdge * (3 - 2 * yEdge)
+        const smoothX = 1 - xEdge * xEdge * (3 - 2 * xEdge)
         const weight = smoothY * smoothX
         vertexWorld.z = THREE.MathUtils.lerp(vertexWorld.z, frontZThreshold, weight * flattenStrength)
         vertexWorld.applyMatrix4(worldToLocal)
