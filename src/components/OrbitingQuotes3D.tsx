@@ -52,6 +52,15 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
     const angle = i * Math.PI * (3 - Math.sqrt(5))
     return { x: Math.cos(angle) * r * 3.8, y: y * 2.3, z: Math.sin(angle) * r * 3 }
   }), [])
+  // Conservative world-space bounds for the animated model, from boots to mask.
+  const heroVolumes = useMemo(() => [
+    { x: 0.53, y0: 2.35, y1: 3.38, z: 0.6 },
+    { x: 1.18, y0: -0.15, y1: 2.4, z: 0.65 },
+    { x: 0.78, y0: -1.6, y1: 0.05, z: 0.55 },
+  ], [])
+  const silhouette = useMemo(() => heroVolumes.map(() => ({
+    left: 0, right: 0, top: 0, bottom: 0,
+  })), [heroVolumes])
   const projected = useMemo(() => HERO_QUOTES.map(() => ({ x: 0, y: 0, z: 0, scale: 1, opacity: 1 })), [])
   const layout = useRef({ left: 0, top: 0, width: 1, height: 1, viewWidth: 1, viewHeight: 1,
     sizes: [] as { w: number; h: number }[] })
@@ -83,20 +92,35 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
     const cos = Math.cos(angle), sin = Math.sin(angle)
     const tiltCos = Math.cos(0.14), tiltSin = Math.sin(0.14)
     const fade = THREE.MathUtils.clamp((1 - scroll.current) / 0.15, 0, 1)
+    // Project the model bounds using the current camera, including orbit and resize.
+    // The labels live in the DOM, so WebGL depth testing cannot protect the suit.
+    for (let v = 0; v < heroVolumes.length; v++) {
+      const volume = heroVolumes[v], bounds = silhouette[v]
+      bounds.left = bounds.top = Infinity
+      bounds.right = bounds.bottom = -Infinity
+      for (let corner = 0; corner < 8; corner++) {
+        point.set(corner & 1 ? volume.x : -volume.x,
+          corner & 2 ? volume.y1 : volume.y0, corner & 4 ? volume.z : -volume.z).project(camera)
+        const sx = l.left + (point.x + 1) * l.width / 2
+        const sy = l.top + (1 - point.y) * l.height / 2
+        bounds.left = Math.min(bounds.left, sx); bounds.right = Math.max(bounds.right, sx)
+        bounds.top = Math.min(bounds.top, sy); bounds.bottom = Math.max(bounds.bottom, sy)
+      }
+    }
     for (let i = 0; i < shell.length; i++) {
       const p = shell[i], q = projected[i], size = l.sizes[i]
       if (!size) continue
-      const x = p.x * cos + p.z * sin
+      const wx = p.x * cos + p.z * sin
       const z = -p.x * sin + p.z * cos
-      const y = p.y * tiltCos - z * tiltSin + 0.72
-      const worldZ = p.y * tiltSin + z * tiltCos
-      const t = worldZ > 0.25 ? THREE.MathUtils.clamp((Math.abs(x) - 0.95) / 0.7, 0, 1) : 1
+      const wy = p.y * tiltCos - z * tiltSin + 0.72
+      const wz = p.y * tiltSin + z * tiltCos
+      const t = wz > 0.25 ? THREE.MathUtils.clamp((Math.abs(wx) - 0.95) / 0.7, 0, 1) : 1
       const occlusion = t * t * (3 - 2 * t)
-      const depth = THREE.MathUtils.clamp((worldZ + 3.2) / 6.4, 0, 1)
+      const depth = THREE.MathUtils.clamp((wz + 3.2) / 6.4, 0, 1)
       q.scale = 0.78 + depth * 0.28
       q.opacity = (0.42 + depth * 0.54) * occlusion * fade
-      q.z = worldZ
-      point.set(x, y, worldZ).project(camera)
+      q.z = wz
+      point.set(wx, wy, wz).project(camera)
       const halfW = size.w * q.scale / 2, halfH = size.h * q.scale / 2
       q.x = softBound(l.left + (point.x + 1) * l.width / 2, halfW + 8, l.viewWidth - halfW - 8)
       q.y = softBound(l.top + (1 - point.y) * l.height / 2, halfH + 46, l.viewHeight - halfH - 12)
@@ -117,8 +141,19 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
     for (let i = 0; i < projected.length; i++) {
       const node = nodes.current[i], q = projected[i], size = l.sizes[i]
       if (!node || !size) continue
+      // Test the final, scaled text rectangle after label separation. Fade outside
+      // the silhouette and reach zero before any text crosses it, at any depth.
+      const halfW = size.w * q.scale / 2, halfH = size.h * q.scale / 2
+      let clearance = Infinity
+      for (const bounds of silhouette) {
+        const gap = Math.max(bounds.left - (q.x + halfW), (q.x - halfW) - bounds.right,
+          bounds.top - (q.y + halfH), (q.y - halfH) - bounds.bottom)
+        clearance = Math.min(clearance, gap)
+      }
+      const edge = THREE.MathUtils.clamp((clearance - 3) / 20, 0, 1)
+      const textVisibility = edge * edge * (3 - 2 * edge)
       node.style.transform = 'translate3d(' + (q.x - size.w / 2) + 'px,' + (q.y - size.h / 2) + 'px,0) scale(' + q.scale + ')'
-      node.style.opacity = String(q.opacity)
+      node.style.opacity = String(q.opacity * textVisibility)
     }
   })
   return null
