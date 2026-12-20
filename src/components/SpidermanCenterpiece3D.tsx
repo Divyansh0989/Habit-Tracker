@@ -17,6 +17,8 @@ import { StageTargeting } from './StageTargeting'
 const MODEL_Y_ROTATION = 0
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.75
+const HEAD_YAW_LIMIT = 0.32
+const HEAD_PITCH_LIMIT = 0.14
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type WristProjection = { x: number; y: number }
 type WristScreen = { left: WristProjection; right: WristProjection; ready: boolean }
@@ -130,8 +132,8 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen }: {
     const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.0018
     group.current.scale.setScalar(1 + breath)
     if (headRef.current) {
-      const lookX = reduced ? 0 : THREE.MathUtils.clamp(pointer.current.x, -1, 1) * 0.42
-      const lookY = reduced ? 0 : -THREE.MathUtils.clamp(pointer.current.y, -1, 1) * 0.18
+      const lookX = reduced ? 0 : THREE.MathUtils.clamp(pointer.current.x, -1, 1) * HEAD_YAW_LIMIT
+      const lookY = reduced ? 0 : -THREE.MathUtils.clamp(pointer.current.y, -1, 1) * HEAD_PITCH_LIMIT
       const speed = reduced ? 1 : 1 - Math.exp(-14 * delta)
       headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, headRest.current.y + lookX, speed)
       headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, headRest.current.x + lookY, speed)
