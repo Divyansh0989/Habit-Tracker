@@ -59,10 +59,11 @@ export function OrbitingQuotes3D({ reduced, scroll }: {
   const labels = useRef<(QuoteLabel | null)[]>([])
   const worldPosition = useMemo(() => new THREE.Vector3(), [])
   const center = useMemo(() => new THREE.Vector3(0, 1.15, 0), [])
-  const cameraPosition = useMemo(() => new THREE.Vector3(), [])
-  const cameraRight = useMemo(() => new THREE.Vector3(), [])
-  const centerToCamera = useMemo(() => new THREE.Vector3(), [])
-  const relativePosition = useMemo(() => new THREE.Vector3(), [])
+  const centerNdc = useMemo(() => new THREE.Vector3(), [])
+  const quoteNdc = useMemo(() => new THREE.Vector3(), [])
+  const widthNdc = useMemo(() => new THREE.Vector3(), [])
+  const screenRight = useMemo(() => new THREE.Vector3(), [])
+  const opacityCurrent = useRef(HERO_QUOTES.map(() => 0.72))
   const shell = useMemo(makeShell, [])
   const materials = useMemo(() => HERO_QUOTES.map((_, i) => new THREE.MeshBasicMaterial({
     color: i === 8 ? '#F5F8FC' : '#D6E5EF', transparent: true, opacity: 0.72,
@@ -72,7 +73,7 @@ export function OrbitingQuotes3D({ reduced, scroll }: {
   const cameraLocal = useMemo(() => new THREE.Quaternion(), [])
   useEffect(() => () => materials.forEach(material => material.dispose()), [materials])
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     if (!orbit.current) return
     orbit.current.rotation.y = reduced ? 0 : clock.elapsedTime * 0.105
     orbit.current.rotation.z = 0.12
@@ -82,29 +83,29 @@ export function OrbitingQuotes3D({ reduced, scroll }: {
     orbit.current.updateWorldMatrix(true, false)
     orbit.current.getWorldQuaternion(parentWorld)
     cameraLocal.copy(parentWorld).invert().multiply(camera.quaternion)
-    camera.getWorldPosition(cameraPosition)
-    cameraRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize()
-    centerToCamera.copy(cameraPosition).sub(center).normalize()
+    centerNdc.copy(center).project(camera)
+    screenRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize()
 
     for (let i = 0; i < shell.length; i++) {
       const label = labels.current[i]
       if (!label) continue
       label.getWorldPosition(worldPosition)
-      relativePosition.copy(worldPosition).sub(center)
-      const inFront = relativePosition.dot(centerToCamera) > 0.08
-      const worldY = worldPosition.y
-      const clearance = worldY > 2.1 ? 0.5 : worldY > 0.1 ? 0.88 : 0.68
-      // Fade early enough for the full 1.85-unit text box to clear the silhouette.
-      const textHalfWidth = 0.94
-      const horizontalDistance = Math.abs(relativePosition.dot(cameraRight))
-      const fadeStart = clearance + textHalfWidth
-      const bodyFade = inFront
-        ? THREE.MathUtils.smoothstep(horizontalDistance, fadeStart, fadeStart + 0.42)
+      quoteNdc.copy(worldPosition).project(camera)
+      widthNdc.copy(worldPosition).addScaledVector(screenRight, 0.94).project(camera)
+      const textHalfWidthNdc = Math.abs(widthNdc.x - quoteNdc.x)
+      const inFront = quoteNdc.z < centerNdc.z
+      const inBodyBand = Math.abs(quoteNdc.y - centerNdc.y) < 0.62
+      const horizontalDistanceNdc = Math.abs(quoteNdc.x - centerNdc.x)
+      const clearRadiusNdc = 0.22 + textHalfWidthNdc
+      const bodyFade = inFront && inBodyBand
+        ? THREE.MathUtils.smoothstep(horizontalDistanceNdc, clearRadiusNdc, clearRadiusNdc + 0.09)
         : 1
-      const opacity = (inFront ? 1 : 0.72) * bodyFade * stageOpacity
+      const targetOpacity = (inFront ? 1 : 0.62) * bodyFade * stageOpacity
+      const blend = reduced ? 1 : 1 - Math.exp(-15 * delta)
+      opacityCurrent.current[i] = THREE.MathUtils.lerp(opacityCurrent.current[i], targetOpacity, blend)
       label.quaternion.copy(cameraLocal)
       const material = label.material as THREE.Material & { opacity: number }
-      material.opacity = opacity
+      material.opacity = opacityCurrent.current[i]
       label.scale.setScalar(inFront ? 1 : 0.9)
     }
   })
