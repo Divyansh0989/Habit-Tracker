@@ -40,8 +40,9 @@ export function useCommandChoreography(root) {
       if (overviewNode) overviewNode.inert = overview < 0.5
       if (audioNode) {
         const active = audio >= 0.5
+        const visible = audio > 0.001
         audioNode.style.opacity = String(audio)
-        audioNode.style.visibility = active ? 'visible' : 'hidden'
+        audioNode.style.visibility = visible ? 'visible' : 'hidden'
         audioNode.style.pointerEvents = active ? 'auto' : 'none'
         audioNode.inert = !active
         audioNode.setAttribute('aria-hidden', String(!active))
