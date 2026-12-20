@@ -15,6 +15,13 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
   const haloRing = useRef<THREE.Group>(null)
   const senseMaterial = useRef<THREE.LineBasicMaterial>(null)
   const moteMaterial = useRef<THREE.PointsMaterial>(null)
+  const polaroids = useRef<(THREE.Group | null)[]>([])
+  const polaroidMaterials = useRef<(THREE.LineBasicMaterial | null)[]>([])
+  const beams = useRef<(THREE.Group | null)[]>([])
+  const activeTrack = useRef(-1)
+  const glitchUntil = useRef(0)
+  const glitchCyan = useRef<THREE.LineBasicMaterial>(null)
+  const glitchRed = useRef<THREE.LineBasicMaterial>(null)
   const equalizer = useRef<THREE.InstancedMesh>(null)
   const playingFirstLeap = useRef(false)
   const senseLevel = useRef(0)
@@ -36,7 +43,40 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
     texture.needsUpdate = true
     return texture
   }, [])
-  useEffect(() => () => backdrop.dispose(), [backdrop])
+  const halftone = useMemo(() => {
+    const size = 128
+    const pixels = new Uint8Array(size * size * 4)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const u = x / size * 2 - 1, v = y / size * 2 - 1
+      const dx = ((x % 9) - 4) / 4, dy = ((y % 9) - 4) / 4
+      const dot = Math.max(0, 1 - Math.hypot(dx, dy) / 0.42)
+      const fade = Math.max(0, 1 - Math.hypot(u * 0.7, v * 0.72)) ** 1.6
+      const i = (y * size + x) * 4
+      const mix = (u + 1) * 0.5
+      pixels[i] = Math.round(226 * (1 - mix) + 54 * mix)
+      pixels[i + 1] = Math.round(58 * (1 - mix) + 151 * mix)
+      pixels[i + 2] = Math.round(77 * (1 - mix) + 220 * mix)
+      pixels[i + 3] = Math.round(255 * dot * fade * 0.38)
+    }
+    const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat)
+    texture.needsUpdate = true
+    return texture
+  }, [])
+  const beamTexture = useMemo(() => {
+    const width = 32, height = 128, pixels = new Uint8Array(width * height * 4)
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const u = (x / (width - 1) - 0.5) * 2, v = y / (height - 1)
+      const alpha = Math.exp(-(u * u) * 7) * Math.sin(Math.PI * v) ** 0.65
+      const i = (y * width + x) * 4
+      pixels[i] = 255; pixels[i + 1] = 255; pixels[i + 2] = 255; pixels[i + 3] = Math.round(alpha * 255)
+    }
+    const texture = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat)
+    texture.needsUpdate = true
+    return texture
+  }, [])
+  const palette = useMemo(() => [new THREE.Color('#4ECDC4'), new THREE.Color('#E5A93C'),
+    new THREE.Color('#D64B5A'), new THREE.Color('#91A8D5'), new THREE.Color('#E8CDA2')], [])
+  useEffect(() => () => { backdrop.dispose(); halftone.dispose(); beamTexture.dispose() }, [backdrop, halftone, beamTexture])
   const geometry = useMemo(() => {
     const ticks: number[] = []
     for (const [x, y] of [[-1.7, 1.5], [1.7, 0.1], [-1.5, -0.6]]) {
@@ -92,6 +132,22 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
       haloAccents.push(Math.cos(a) * r, Math.sin(a) * r, 0, Math.cos(a + 0.1) * (r + 0.12), Math.sin(a + 0.1) * (r + 0.12), 0)
     }
     const accentGeometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(haloAccents, 3))
+    const framePositions: number[] = []
+    const fw = 0.72, fh = 0.84
+    const corners = [[-fw / 2, -fh / 2], [fw / 2, -fh / 2], [fw / 2, fh / 2], [-fw / 2, fh / 2]]
+    for (let i = 0; i < 4; i++) {
+      const a = corners[i], b = corners[(i + 1) % 4]
+      framePositions.push(a[0], a[1], 0, b[0], b[1], 0)
+    }
+    // Sparse skyline sketch and a few stylized web hatches inside each memory frame.
+    const skyline = [[-0.29,-0.23],[-0.29,-0.08],[-0.21,-0.08],[-0.21,-0.17],[-0.11,-0.17],[-0.11,0.06],[-0.03,0.06],[-0.03,-0.11],[0.05,-0.11],[0.05,0.18],[0.14,0.18],[0.14,-0.05],[0.23,-0.05],[0.23,-0.22],[0.29,-0.22]]
+    for (let i = 0; i < skyline.length - 1; i++) framePositions.push(skyline[i][0], skyline[i][1], 0.002, skyline[i + 1][0], skyline[i + 1][1], 0.002)
+    for (let i = 0; i < 5; i++) {
+      const x = -0.22 + i * 0.11
+      framePositions.push(x, 0.28, 0.002, x + 0.08, 0.20, 0.002)
+      framePositions.push(x, 0.28, 0.002, x + 0.08, 0.31, 0.002)
+    }
+    const frameGeometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(framePositions, 3))
     const sensePoints: number[] = []
     // Two quiet, angular spider-sense traces frame the mask without crossing it.
     for (const side of [-1, 1]) {
@@ -110,23 +166,28 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
       motePositions[i * 3 + 2] = -2.2 + rand() * 2.4
     }
     const moteGeometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(motePositions, 3))
-    return { webGeometry, verticalWebGeometry, accentGeometry, senseGeometry, moteGeometry,
+    return { webGeometry, verticalWebGeometry, accentGeometry, frameGeometry, senseGeometry, moteGeometry,
       instanceObject: new THREE.Object3D(), instanceColor: new THREE.Color() }
   }, [])
   useEffect(() => () => {
-    atmosphere.webGeometry.dispose(); atmosphere.verticalWebGeometry.dispose(); atmosphere.accentGeometry.dispose()
+    atmosphere.webGeometry.dispose(); atmosphere.verticalWebGeometry.dispose(); atmosphere.accentGeometry.dispose(); atmosphere.frameGeometry.dispose()
     atmosphere.senseGeometry.dispose(); atmosphere.moteGeometry.dispose()
   }, [atmosphere])
   useEffect(() => {
     const onPlayback = (event: Event) => {
       const detail = (event as CustomEvent<{ playing: boolean; trackIndex: number }>).detail
       playingFirstLeap.current = !!detail?.playing && detail.trackIndex === 0
+      if (typeof detail?.trackIndex === 'number') activeTrack.current = detail.trackIndex
+      if (detail?.playing) glitchUntil.current = performance.now() + 520
     }
+    const onSelect = (event: Event) => { activeTrack.current = (event as CustomEvent<number>).detail }
     window.addEventListener('chronos:memory-play-state', onPlayback)
+    window.addEventListener('chronos:memory-select', onSelect)
     const onHeroPulse = () => { sensePulseUntil.current = performance.now() + 900 }
     window.addEventListener('chronos:hero-pulse', onHeroPulse)
     return () => {
       window.removeEventListener('chronos:memory-play-state', onPlayback)
+      window.removeEventListener('chronos:memory-select', onSelect)
       window.removeEventListener('chronos:hero-pulse', onHeroPulse)
     }
   }, [])
@@ -142,11 +203,28 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
   useFrame(({ clock }, delta) => {
     const nearHero = pointerNearHero.current
     const pulse = reduced ? 0.18 : 0.15 + (Math.sin(clock.elapsedTime * 1.35) + 1) * 0.075
+    const glitch = THREE.MathUtils.clamp((glitchUntil.current - performance.now()) / 520, 0, 1)
     const activated = nearHero || playingFirstLeap.current || performance.now() < sensePulseUntil.current
     senseLevel.current = THREE.MathUtils.damp(senseLevel.current, activated ? 1 : 0, 2.8, delta)
     if (senseMaterial.current) senseMaterial.current.opacity = reduced ? 0.38 : 0.34 + pulse * 0.12 + senseLevel.current * 0.18
     if (moteMaterial.current) moteMaterial.current.opacity = 0.10 + (playingFirstLeap.current ? 0.12 : 0)
+    if (glitchCyan.current) glitchCyan.current.opacity = 0.08 + glitch * 0.32
+    if (glitchRed.current) glitchRed.current.opacity = 0.08 + glitch * 0.26
     if (haloRing.current && !reduced) haloRing.current.rotation.z += delta * 0.045
+    if (!reduced) {
+      polaroids.current.forEach((node, i) => {
+        if (!node) return
+        node.position.y += Math.sin(clock.elapsedTime * 0.7 + i * 2) * delta * 0.025
+        node.rotation.z = Math.sin(clock.elapsedTime * 0.32 + i) * 0.035
+      })
+      polaroidMaterials.current.forEach((material, i) => {
+        if (!material) return
+        const selected = activeTrack.current >= 0 && i === activeTrack.current % polaroidMaterials.current.length
+        material.color.copy(selected ? palette[Math.max(0, activeTrack.current) % palette.length] : palette[i % palette.length])
+        material.opacity = selected && playingFirstLeap.current ? 0.68 : 0.42
+      })
+      beams.current.forEach((beam, i) => { if (beam) beam.rotation.z = Math.sin(clock.elapsedTime * 0.16 + i * Math.PI) * 0.12 + (i ? -0.16 : 0.16) })
+    }
     if (equalizer.current) {
       for (let i = 0; i < 64; i++) {
         const angle = i / 64 * Math.PI * 2
@@ -186,6 +264,22 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
       <planeGeometry args={[5.8, 6.5]} />
       <meshBasicMaterial map={backdrop} transparent blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
     </mesh>
+    <mesh position={[0, 0.25, -1.86]}>
+      <planeGeometry args={[6.2, 6.8]} />
+      <meshBasicMaterial map={halftone} transparent opacity={0.64} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+    </mesh>
+    <group ref={el => { beams.current[0] = el }} position={[-4.25, 4.1, -5.7]}>
+      <mesh position={[0, -3.2, 0]}>
+        <planeGeometry args={[1.45, 7.6]} />
+        <meshBasicMaterial map={beamTexture} color="#86C9D8" transparent opacity={0.2} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+    <group ref={el => { beams.current[1] = el }} position={[4.0, 4.15, -5.9]}>
+      <mesh position={[0, -3.15, 0]}>
+        <planeGeometry args={[1.25, 7.4]} />
+        <meshBasicMaterial map={beamTexture} color="#D58B79" transparent opacity={0.16} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
     <group position={[0, 0.5, -0.8]} scale={[1, 1.2, 1]}>
       <mesh ref={leftArc} geometry={geometry.arc} rotation={[0, 0, Math.PI * 0.64]}>
         <meshBasicMaterial color="#4ECDC4" transparent opacity={0.22} depthWrite={false} />
@@ -202,12 +296,30 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
     </lineSegments>
     <group position={[0, 1.9, -1.55]}>
       <lineSegments geometry={atmosphere.verticalWebGeometry} frustumCulled={false}>
-        <lineBasicMaterial color="#B9D4E0" transparent opacity={0.29} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <lineBasicMaterial color="#B9D4E0" transparent opacity={0.34} depthWrite={false} blending={THREE.AdditiveBlending} />
       </lineSegments>
       <lineSegments geometry={atmosphere.accentGeometry}>
         <lineBasicMaterial color="#D85A68" transparent opacity={0.31} depthWrite={false} blending={THREE.AdditiveBlending} />
       </lineSegments>
+      <lineSegments geometry={atmosphere.verticalWebGeometry} position={[0.025, 0, -0.012]}>
+        <lineBasicMaterial ref={glitchCyan} color="#52D9E7" transparent opacity={0.08} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </lineSegments>
+      <lineSegments geometry={atmosphere.verticalWebGeometry} position={[-0.025, 0, -0.012]}>
+        <lineBasicMaterial ref={glitchRed} color="#EF5364" transparent opacity={0.08} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </lineSegments>
     </group>
+    {[
+      { x: -2.65, y: 1.65, z: -0.85, tilt: -0.12 }, { x: 2.65, y: 1.45, z: -1.1, tilt: 0.1 },
+      { x: -2.7, y: 0.55, z: -1.0, tilt: 0.08 }, { x: 2.72, y: 0.35, z: -1.2, tilt: -0.1 },
+    ].map((frame, i) => <group key={i} ref={el => { polaroids.current[i] = el }} position={[frame.x, frame.y, frame.z]} rotation={[0, 0, frame.tilt]}>
+      <mesh>
+        <planeGeometry args={[0.72, 0.84]} />
+        <meshBasicMaterial color={i % 2 ? '#0B1824' : '#1B1119'} transparent opacity={0.42} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <lineSegments geometry={atmosphere.frameGeometry}>
+        <lineBasicMaterial ref={el => { polaroidMaterials.current[i] = el }} color="#75BCC8" transparent opacity={0.42} depthWrite={false} />
+      </lineSegments>
+    </group>)}
     <lineSegments geometry={atmosphere.senseGeometry}>
       <lineBasicMaterial ref={senseMaterial} color="#E45B69" transparent opacity={0.38} depthWrite={false} blending={THREE.AdditiveBlending} />
     </lineSegments>

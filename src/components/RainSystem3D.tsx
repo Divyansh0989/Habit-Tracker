@@ -126,6 +126,8 @@ export function DaisRainRipples({ reduced, planeOffset = 0.008 }: { reduced: boo
 export function NightSkyline() {
   const buildings = useRef<THREE.InstancedMesh>(null)
   const windows = useRef<THREE.InstancedMesh>(null)
+  const beacons = useRef<THREE.InstancedMesh>(null)
+  const beaconColor = useMemo(() => new THREE.Color(), [])
   const buildingGeometry = useMemo(() => {
     const geometry = new THREE.PlaneGeometry(1, 1)
     const bottom = new THREE.Color('#030508'), top = new THREE.Color('#111b26')
@@ -150,7 +152,8 @@ export function NightSkyline() {
       return { x: block.x + (random() - 0.5) * block.w * 0.7,
         y: block.y + (random() - 0.5) * block.h * 0.8, cyan: i % 3 === 0 }
     })
-    return { blocks, lights }
+    const beacons = [...blocks].sort((a, b) => b.h - a.h).slice(0, 9)
+    return { blocks, lights, beacons }
   }, [])
   useEffect(() => {
     const object = new THREE.Object3D()
@@ -175,7 +178,25 @@ export function NightSkyline() {
       windows.current.instanceMatrix.needsUpdate = true
       if (windows.current.instanceColor) windows.current.instanceColor.needsUpdate = true
     }
+    if (beacons.current) {
+      city.beacons.forEach((b, i) => {
+        object.position.set(b.x, b.y + b.h / 2 + 0.045, -7.44)
+        object.scale.setScalar(1)
+        object.updateMatrix()
+        beacons.current!.setMatrixAt(i, object.matrix)
+      })
+      beacons.current.instanceMatrix.needsUpdate = true
+    }
   }, [city])
+  useFrame(({ clock }) => {
+    if (!beacons.current) return
+    city.beacons.forEach((_, i) => {
+      const blink = Math.max(0.12, (Math.sin(clock.elapsedTime * 2.8 + i * 1.9) + 1) * 0.5)
+      beaconColor.setRGB(0.85 * blink, 0.12 * blink, 0.18 * blink)
+      beacons.current!.setColorAt(i, beaconColor)
+    })
+    if (beacons.current.instanceColor) beacons.current.instanceColor.needsUpdate = true
+  })
   return <>
     <instancedMesh ref={buildings} geometry={buildingGeometry} args={[undefined, undefined, city.blocks.length]} frustumCulled={false}>
       <meshBasicMaterial vertexColors transparent opacity={0.75} depthWrite={false} fog={false} />
@@ -183,6 +204,10 @@ export function NightSkyline() {
     <instancedMesh ref={windows} args={[undefined, undefined, city.lights.length]} frustumCulled={false}>
       <planeGeometry args={[1, 1]} />
       <meshBasicMaterial color="white" transparent opacity={0.35} depthWrite={false} fog={false} />
+    </instancedMesh>
+    <instancedMesh ref={beacons} args={[undefined, undefined, city.beacons.length]} frustumCulled={false}>
+      <sphereGeometry args={[0.045, 6, 4]} />
+      <meshBasicMaterial vertexColors transparent opacity={0.72} depthWrite={false} fog={false} />
     </instancedMesh>
   </>
 }

@@ -11,6 +11,7 @@ import { HabitBand } from './HabitBand'
 import { StageSurroundings } from './StageSurroundings'
 import { getCommandScrollProgress } from '../animation/commandScroll'
 import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
+import { StageTargeting } from './StageTargeting'
 
 // Zero keeps the normalized hero square to the camera; tracking is applied to the head and neck.
 const MODEL_Y_ROTATION = 0
@@ -503,6 +504,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
         <path d="M1440 0H1250 M1440 0V142 M1440 0L1250 142 M1440 38L1295 142 M1402 0L1250 114 M1440 82L1332 142" />
       </g>
     </svg>
+    <StageTargeting />
     <AudioMemoryDeck nodes={musicNodes} hovered={musicHovered} />
     <QuoteOverlay nodes={quoteNodes} mobileNodes={mobileQuoteNodes} />
     <div className="stage-caption" ref={caption} aria-live="polite">{month + " · Drag to orbit · Select a day ring"}</div>
