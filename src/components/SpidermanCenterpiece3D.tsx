@@ -93,10 +93,13 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
       if (existing) return existing
       const material = original.clone()
       if (material instanceof THREE.MeshStandardMaterial) {
-        material.envMapIntensity = 1.2
-        material.roughness = Math.max(material.roughness ?? 0.55, 0.62)
+        material.metalness = 0.08
+        material.roughness = THREE.MathUtils.clamp(material.roughness ?? 0.6, 0.55, 0.78)
+        material.envMapIntensity = 1.6
+        material.color.multiplyScalar(1.35)
         material.transparent = false
         material.depthWrite = true
+        material.needsUpdate = true
       }
       lifted.set(original, material)
       return material
@@ -111,7 +114,8 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
         node.receiveShadow = false
         node.raycast = () => {}
         for (const material of materials) {
-          const surface = material as THREE.MeshStandardMaterial
+          if (!(material instanceof THREE.MeshStandardMaterial)) continue
+          const surface = material
           for (const texture of [surface.map, surface.normalMap, surface.roughnessMap]) {
             if (!texture) continue
             texture.anisotropy = Math.min(gl.capabilities.getMaxAnisotropy(), 8)
@@ -213,7 +217,8 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
 function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: boolean; reduced: boolean; hovered: React.RefObject<boolean>; reaction: React.RefObject<number> }) {
   const rim = useRef<THREE.PointLight>(null)
   const bounce = useRef<THREE.PointLight>(null)
-  const ambient = useRef<THREE.HemisphereLight>(null)
+  const ambient = useRef<THREE.AmbientLight>(null)
+  const hemisphere = useRef<THREE.HemisphereLight>(null)
   const colors = useMemo(() => ({ cyan: new THREE.Color('#4ECDC4'), amber: new THREE.Color('#E5A93C') }), [])
   useFrame((_, delta) => {
     const blend = reduced ? 1 : 1 - Math.exp(-3 * delta)
@@ -225,13 +230,17 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
       bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, blend)
       bounce.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
     }
-    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 1.3 : 1.45, blend)
+    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 0.95 : 0.85, blend)
+    if (hemisphere.current) hemisphere.current.intensity = THREE.MathUtils.lerp(hemisphere.current.intensity, focusRunning ? 1.95 : 1.85, blend)
   })
   return <>
-    <hemisphereLight ref={ambient} color="#DCEEFF" groundColor="#2A1F14" intensity={1.45} />
-    <directionalLight color="#FFFFFF" intensity={2.6} position={[1.5, 6.2, 3.8]} />
-    <pointLight ref={rim} color="#4ECDC4" intensity={6} position={[-3.2, 2.8, -2.5]} />
-    <pointLight color="#E5A93C" intensity={4.5} position={[3.2, 2.2, -2.2]} />
+    <ambientLight ref={ambient} color="#EAF2FF" intensity={0.85} />
+    <hemisphereLight ref={hemisphere} args={['#E6F3FF', '#2E3B4E', 1.85]} />
+    <directionalLight color="#FFFFFF" intensity={3.2} position={[1.2, 4, 6.5]} />
+    <pointLight color="#C9F5F2" intensity={5.5} distance={10} position={[-4.5, 1.5, 3]} />
+    <pointLight color="#FFE4B5" intensity={5.5} distance={10} position={[4.5, 1.5, 3]} />
+    <pointLight ref={rim} color="#4ECDC4" intensity={6.5} position={[-3.5, 3.2, -3]} />
+    <pointLight color="#E5A93C" intensity={5.5} position={[3.5, 2.5, -2.5]} />
     <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
   </>
 }
