@@ -15,9 +15,11 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
   const haloRing = useRef<THREE.Group>(null)
   const senseMaterial = useRef<THREE.LineBasicMaterial>(null)
   const moteMaterial = useRef<THREE.PointsMaterial>(null)
+  const equalizer = useRef<THREE.InstancedMesh>(null)
   const playingFirstLeap = useRef(false)
   const senseLevel = useRef(0)
   const pointerNearHero = useRef(false)
+  const sensePulseUntil = useRef(0)
   const backdrop = useMemo(() => {
     const size = 128
     const pixels = new Uint8Array(size * size * 4)
@@ -67,6 +69,29 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
       }
     }
     const webGeometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(web, 3))
+    const verticalWeb: number[] = []
+    const webRadius = 2.35, spokes = 24
+    for (let spoke = 0; spoke < spokes; spoke++) {
+      const angle = spoke * Math.PI * 2 / spokes
+      verticalWeb.push(Math.cos(angle) * 0.18, Math.sin(angle) * 0.18, 0,
+        Math.cos(angle) * webRadius, Math.sin(angle) * webRadius, 0)
+      for (const radius of [0.62, 1.12, 1.7, 2.25]) {
+        for (let step = 0; step < 6; step++) {
+          const a = angle + step * (Math.PI * 2 / spokes) / 6
+          const b = angle + (step + 1) * (Math.PI * 2 / spokes) / 6
+          const sag = 0.045 * (radius / webRadius)
+          verticalWeb.push(Math.cos(a) * radius, Math.sin(a) * radius, 0,
+            Math.cos((a + b) / 2) * radius * (1 - sag), Math.sin((a + b) / 2) * radius * (1 - sag), 0)
+        }
+      }
+    }
+    const verticalWebGeometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(verticalWeb, 3))
+    const haloAccents: number[] = []
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, r = i % 2 ? 1.95 : 2.12
+      haloAccents.push(Math.cos(a) * r, Math.sin(a) * r, 0, Math.cos(a + 0.1) * (r + 0.12), Math.sin(a + 0.1) * (r + 0.12), 0)
+    }
+    const accentGeometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(haloAccents, 3))
     const sensePoints: number[] = []
     // Two quiet, angular spider-sense traces frame the mask without crossing it.
     for (const side of [-1, 1]) {
@@ -85,10 +110,12 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
       motePositions[i * 3 + 2] = -2.2 + rand() * 2.4
     }
     const moteGeometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(motePositions, 3))
-    return { webGeometry, senseGeometry, moteGeometry }
+    return { webGeometry, verticalWebGeometry, accentGeometry, senseGeometry, moteGeometry,
+      instanceObject: new THREE.Object3D(), instanceColor: new THREE.Color() }
   }, [])
   useEffect(() => () => {
-    atmosphere.webGeometry.dispose(); atmosphere.senseGeometry.dispose(); atmosphere.moteGeometry.dispose()
+    atmosphere.webGeometry.dispose(); atmosphere.verticalWebGeometry.dispose(); atmosphere.accentGeometry.dispose()
+    atmosphere.senseGeometry.dispose(); atmosphere.moteGeometry.dispose()
   }, [atmosphere])
   useEffect(() => {
     const onPlayback = (event: Event) => {
@@ -96,7 +123,12 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
       playingFirstLeap.current = !!detail?.playing && detail.trackIndex === 0
     }
     window.addEventListener('chronos:memory-play-state', onPlayback)
-    return () => window.removeEventListener('chronos:memory-play-state', onPlayback)
+    const onHeroPulse = () => { sensePulseUntil.current = performance.now() + 900 }
+    window.addEventListener('chronos:hero-pulse', onHeroPulse)
+    return () => {
+      window.removeEventListener('chronos:memory-play-state', onPlayback)
+      window.removeEventListener('chronos:hero-pulse', onHeroPulse)
+    }
   }, [])
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) => {
@@ -110,10 +142,27 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
   useFrame(({ clock }, delta) => {
     const nearHero = pointerNearHero.current
     const pulse = reduced ? 0.18 : 0.15 + (Math.sin(clock.elapsedTime * 1.35) + 1) * 0.075
-    senseLevel.current = THREE.MathUtils.damp(senseLevel.current, nearHero || playingFirstLeap.current ? 1 : 0, 2.8, delta)
-    if (senseMaterial.current) senseMaterial.current.opacity = reduced ? 0.1 : 0.07 + senseLevel.current * (0.12 + pulse * 0.42)
+    const activated = nearHero || playingFirstLeap.current || performance.now() < sensePulseUntil.current
+    senseLevel.current = THREE.MathUtils.damp(senseLevel.current, activated ? 1 : 0, 2.8, delta)
+    if (senseMaterial.current) senseMaterial.current.opacity = reduced ? 0.38 : 0.34 + pulse * 0.12 + senseLevel.current * 0.18
     if (moteMaterial.current) moteMaterial.current.opacity = 0.10 + (playingFirstLeap.current ? 0.12 : 0)
     if (haloRing.current && !reduced) haloRing.current.rotation.z += delta * 0.045
+    if (equalizer.current) {
+      for (let i = 0; i < 64; i++) {
+        const angle = i / 64 * Math.PI * 2
+        const music = playingFirstLeap.current ? 0.18 + (Math.sin(clock.elapsedTime * 8 + i * 1.7) + 1) * 0.12 : 0
+        const idle = 0.07 + (Math.sin(clock.elapsedTime * 1.3 + i * 0.6) + 1) * 0.025
+        const height = idle + music
+        atmosphere.instanceObject.position.set(Math.cos(angle) * 2.92, -1.72 + height / 2, Math.sin(angle) * 2.92)
+        atmosphere.instanceObject.scale.set(0.025, height, 0.025)
+        atmosphere.instanceObject.updateMatrix()
+        equalizer.current.setMatrixAt(i, atmosphere.instanceObject.matrix)
+        atmosphere.instanceColor.set(i % 4 === 0 ? '#E5A93C' : '#4ECDC4')
+        equalizer.current.setColorAt(i, atmosphere.instanceColor)
+      }
+      equalizer.current.instanceMatrix.needsUpdate = true
+      if (equalizer.current.instanceColor) equalizer.current.instanceColor.needsUpdate = true
+    }
     if (reduced) return
     if (reticles.current) {
       reticles.current.position.x = THREE.MathUtils.damp(reticles.current.position.x, pointer.current.x * 0.13, 3, delta)
@@ -149,10 +198,18 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
       <lineSegments geometry={geometry.ticks}><lineBasicMaterial color="#4ECDC4" transparent opacity={0.32} depthWrite={false} /></lineSegments>
     </group>
     <lineSegments geometry={atmosphere.webGeometry} frustumCulled={false}>
-      <lineBasicMaterial color="#B8C7D3" transparent opacity={0.095} depthWrite={false} />
+      <lineBasicMaterial color="#B8C7D3" transparent opacity={0.15} depthWrite={false} />
     </lineSegments>
+    <group position={[0, 1.9, -1.55]}>
+      <lineSegments geometry={atmosphere.verticalWebGeometry} frustumCulled={false}>
+        <lineBasicMaterial color="#B9D4E0" transparent opacity={0.29} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </lineSegments>
+      <lineSegments geometry={atmosphere.accentGeometry}>
+        <lineBasicMaterial color="#D85A68" transparent opacity={0.31} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </lineSegments>
+    </group>
     <lineSegments geometry={atmosphere.senseGeometry}>
-      <lineBasicMaterial ref={senseMaterial} color="#E45B69" transparent opacity={0.13} depthWrite={false} />
+      <lineBasicMaterial ref={senseMaterial} color="#E45B69" transparent opacity={0.38} depthWrite={false} blending={THREE.AdditiveBlending} />
     </lineSegments>
     <group ref={haloRing} position={[0, 2.05, -1.05]} scale={[1.42, 0.84, 1]}>
       <mesh>
@@ -160,10 +217,14 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
         <meshBasicMaterial color="#6FA7D8" transparent opacity={0.16} depthWrite={false} />
       </mesh>
       <mesh rotation={[0, 0, Math.PI / 3]}>
-        <torusGeometry args={[0.82, 0.004, 4, 96, Math.PI * 0.62]} />
-        <meshBasicMaterial color="#D94B5C" transparent opacity={0.12} depthWrite={false} />
+        <torusGeometry args={[0.82, 0.006, 4, 96, Math.PI * 0.62]} />
+        <meshBasicMaterial color="#D94B5C" transparent opacity={0.2} depthWrite={false} />
       </mesh>
     </group>
+    <instancedMesh ref={equalizer} args={[undefined, undefined, 64]} frustumCulled={false}>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshBasicMaterial vertexColors transparent opacity={0.72} depthWrite={false} />
+    </instancedMesh>
     <points geometry={atmosphere.moteGeometry}>
       <pointsMaterial ref={moteMaterial} color="#9CBBCB" size={0.025} transparent opacity={0.1} depthWrite={false} sizeAttenuation />
     </points>

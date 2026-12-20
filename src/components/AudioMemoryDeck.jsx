@@ -62,6 +62,13 @@ export function AudioMemoryDeck({ nodes, hovered }) {
     else el.pause()
   }
   return <div ref={root} className="music-orbit-overlay" aria-label="Music and memories" aria-hidden="true" inert style={{ opacity:0, visibility:'hidden', pointerEvents:'none' }}>
+    <svg className="music-web-links" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M220 342 C350 395 440 520 535 670" />
+      <path d="M220 525 C350 565 430 635 525 690" />
+      <path d="M1220 155 C1090 230 1015 440 892 654" className={index===0&&playing?'music-link-active':''} />
+      <path d="M1220 380 C1090 430 1000 550 905 674" />
+      <path d="M1220 586 C1100 605 1010 660 915 694" />
+    </svg>
     <div className="music-orbit-cards">
       {musicTracks.map((t,i)=><button key={t.id} ref={el=>{nodes.current[i]=el}} className="music-orbit-card"
         aria-pressed={i===index} onPointerEnter={()=>{hovered.current=true}} onPointerLeave={()=>{hovered.current=false}}

@@ -221,8 +221,8 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
     <pointLight color="#FFE4B5" intensity={3.8} distance={9} position={[3.8, 1.2, 2.8]} />
     <pointLight ref={rim} color="#4ECDC4" intensity={5.2} position={[-3.2, 3, -3]} />
     <pointLight color="#E5A93C" intensity={4.2} position={[3.2, 2.4, -2.6]} />
-    <pointLight color="#4B83D1" intensity={1.25} distance={8} position={[-2.2, 2.1, -1.6]} />
-    <pointLight color="#B94153" intensity={1.15} distance={8} position={[2.2, 2.0, -1.8]} />
+    <pointLight color="#4B83D1" intensity={2.35} distance={8} position={[-2.2, 2.1, -1.6]} />
+    <pointLight color="#B94153" intensity={2.2} distance={8} position={[2.2, 2.0, -1.8]} />
     <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
   </>
 }
@@ -469,7 +469,10 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
     previousCompletion.current = completion
     reaction.current = performance.now()
   }, [completion])
-  const pulse = () => { reaction.current = performance.now() }
+  const pulse = () => {
+    reaction.current = performance.now()
+    window.dispatchEvent(new Event('chronos:hero-pulse'))
+  }
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     const change = () => setReduced(media.matches)
