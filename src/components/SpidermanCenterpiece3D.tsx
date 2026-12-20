@@ -17,6 +17,8 @@ const MODEL_Y_ROTATION = -0.18
 const MODEL_URL = '/models/spiderman.glb'
 const HERO_HEIGHT = 4.65
 const DAIS_TOP_Y = -1.62
+const MATRIX_SCALE = 0.7
+const FOREARM_FORWARD = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.07)
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -40,8 +42,6 @@ type CharacterRig = {
   rightArm?: THREE.Bone
   leftForearm?: THREE.Bone
   rightForearm?: THREE.Bone
-  leftHand?: THREE.Bone
-  rightHand?: THREE.Bone
   head?: THREE.Bone
   neck?: THREE.Bone
   chest?: THREE.Bone
@@ -59,8 +59,6 @@ function resolveRig(scene: THREE.Object3D): CharacterRig | null {
     rightArm: find(/^mixamorig:?rightarm_033$/i),
     leftForearm: find(/^mixamorig:?leftforearm_010$/i),
     rightForearm: find(/^mixamorig:?rightforearm_034$/i),
-    leftHand: find(/^mixamorig:?lefthand_011$/i),
-    rightHand: find(/^mixamorig:?righthand_035$/i),
     head: find(/^mixamorig:?head_06$/i) ?? find(/head/i),
     neck: find(/^mixamorig:?neck_05$/i) ?? find(/neck/i),
     chest: find(/^mixamorig:?spine2_04$/i) ?? find(/spine2|chest/i),
@@ -246,12 +244,18 @@ function Model({ reduced, focusRunning, pointer, onSelect, scrollCurrent, hovere
       const rightSide = armPose.rightForearm
         ? (armPose.rightForearm.getWorldPosition(armPose.endpoint).sub(armPose.right.getWorldPosition(armPose.origin)).x < 0 ? -1 : 1)
         : 1
-      const outward = Math.sin(THREE.MathUtils.degToRad(16))
-      const down = -Math.cos(THREE.MathUtils.degToRad(16))
+      const outward = Math.sin(THREE.MathUtils.degToRad(10))
+      const down = -Math.cos(THREE.MathUtils.degToRad(10))
       if (armPose.leftForearm) aimBone(armPose.left, armPose.leftForearm, leftSide * outward, down, armPose)
       if (armPose.rightForearm) aimBone(armPose.right, armPose.rightForearm, rightSide * outward, down, armPose)
-      if (armPose.leftForearm && rig?.leftHand) aimBone(armPose.leftForearm, rig.leftHand, -leftSide * 0.2, -0.97, armPose)
-      if (armPose.rightForearm && rig?.rightHand) aimBone(armPose.rightForearm, rig.rightHand, -rightSide * 0.2, -0.97, armPose)
+      if (armPose.leftForearm && armPose.leftForearmRest) {
+        armPose.leftForearm.quaternion.copy(armPose.leftForearmRest).multiply(FOREARM_FORWARD)
+        armPose.leftForearm.updateMatrixWorld(true)
+      }
+      if (armPose.rightForearm && armPose.rightForearmRest) {
+        armPose.rightForearm.quaternion.copy(armPose.rightForearmRest).multiply(FOREARM_FORWARD)
+        armPose.rightForearm.updateMatrixWorld(true)
+      }
       armPose.skin.skeleton.update()
     }
   })
@@ -323,7 +327,7 @@ function CameraFit({ focusRunning, reduced }: { focusRunning: boolean; reduced: 
       for (let i = 0; i < 32; i++) {
         const a = i / 32 * Math.PI * 2
         const y = 2.28 * Math.sin(a)
-        sample.set(2.28 * Math.cos(a), DAIS_TOP_Y - y * Math.cos(Math.PI * 0.45), y * Math.sin(Math.PI * 0.45)).project(camera)
+        sample.set(2.28 * MATRIX_SCALE * Math.cos(a), DAIS_TOP_Y - y * MATRIX_SCALE * Math.cos(Math.PI * 0.45), y * MATRIX_SCALE * Math.sin(Math.PI * 0.45)).project(camera)
         if (Math.abs(sample.x) > 0.93 || Math.abs(sample.y) > 0.93) { fits = false; break }
       }
       sample.set(0, DAIS_TOP_Y + HERO_HEIGHT, 0).project(camera)
@@ -447,9 +451,9 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, hovere
     }
   })
   const width = Math.min(0.13, 1.35 / Math.max(1, rings.length) * 0.72)
-  return <group ref={dais} position={[0, DAIS_TOP_Y, 0]} rotation={[-Math.PI * 0.45, 0, 0]}>
+  return <group ref={dais} position={[0, DAIS_TOP_Y, 0]} rotation={[-Math.PI * 0.45, 0, 0]} scale={MATRIX_SCALE}>
     <mesh><circleGeometry args={[0.66, 64]} /><meshBasicMaterial color="#101b22" side={THREE.DoubleSide} /></mesh>
-    <mesh position={[0, 0, 0.004]} scale={[1.1, 0.72, 1]}>
+    <mesh position={[0, 0, 0.006]} scale={[1.1, 0.72, 1]}>
       <planeGeometry args={[1, 1]} /><meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.9} depthWrite={false} side={THREE.DoubleSide} />
     </mesh>
     <mesh ref={coreRing} position={[0, 0, 0.04]}><ringGeometry args={[0.53, 0.54, 96]} />
@@ -464,7 +468,7 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, hovere
         <ringGeometry args={[r, r + 0.012, 128]} /><meshBasicMaterial color="#4ECDC4" transparent opacity={0.42} side={THREE.DoubleSide} />
       </mesh>)}
     </group>
-    <DaisRainRipples reduced={reduced} planeOffset={0.008} />
+    <DaisRainRipples reduced={reduced} planeOffset={0.012} />
     {rings.map((ring, j) => {
       const radius = 0.8 + j * (1.25 / Math.max(1, rings.length - 1))
       return <HabitBand key={ring.id} name={ring.name} days={ring.days} index={j} radius={radius} width={width}
