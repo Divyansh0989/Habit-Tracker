@@ -51,20 +51,23 @@ function relaxPose(obj: THREE.Object3D) {
     bone.updateMatrixWorld(true)
   }
   let posed = false
+  const matchedBones: string[] = []
   for (const side of ['l', 'r'] as const) {
     const sideName = side === 'l' ? 'left' : 'right'
-    const upper = find(new RegExp('^(upperarm_' + side + '|' + sideName + 'upperarm|mixamorig:' + sideName + 'arm)', 'i'))
-    const lower = find(new RegExp('^(lowerarm_' + side + '|forearm_' + side + '|' + sideName + 'forearm|mixamorig:' + sideName + 'forearm)', 'i'))
+    const upper = find(new RegExp('^(upperarm_' + side + '|' + side + 'upperarm|' + sideName + 'upperarm|shoulder_' + side + '|bip.*upperarm_' + side + '|mixamorig:' + sideName + 'arm)', 'i'))
+    const lower = find(new RegExp('^(lowerarm_' + side + '|forearm_' + side + '|' + side + 'forearm|' + sideName + 'forearm|bip.*forearm_' + side + '|mixamorig:' + sideName + 'forearm)', 'i'))
     const hand = find(new RegExp('^(hand_' + side + '|mixamorig:' + sideName + 'hand)', 'i'))
     if (!upper || !lower) continue
+    matchedBones.push(upper.name, lower.name, ...(hand ? [hand.name] : []))
     obj.updateMatrixWorld(true)
     const a = upper.getWorldPosition(new THREE.Vector3())
     const b = lower.getWorldPosition(new THREE.Vector3())
     const sign = Math.sign(b.x - a.x) || (side === 'l' ? 1 : -1)
-    moveToward(upper, lower, new THREE.Vector3(sign * 0.22, -1, 0.04))
-    moveToward(lower, hand, new THREE.Vector3(sign * 0.12, -1, side === 'l' ? 0.32 : 0.23))
+    moveToward(upper, lower, new THREE.Vector3(sign * 0.05, -1, 0.04))
+    moveToward(lower, hand, new THREE.Vector3(sign * 0.02, -1, side === 'l' ? 0.18 : 0.14))
     posed = true
   }
+  if (matchedBones.length) console.info('Spider-Man relaxed arm bones:', matchedBones.join(', '))
   const spine = find(/^spine_03/i)
   const head = find(/head|mixamorighead|bip01.*head|cranium/i)
   const neck = find(/neck|mixamorigneck/i)
@@ -96,7 +99,7 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
         material.metalness = 0.08
         material.roughness = THREE.MathUtils.clamp(material.roughness ?? 0.6, 0.55, 0.78)
         material.envMapIntensity = 1.6
-        material.color.multiplyScalar(1.35)
+        material.color.multiplyScalar(1.12)
         material.transparent = false
         material.depthWrite = true
         material.needsUpdate = true
@@ -230,17 +233,17 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
       bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, blend)
       bounce.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
     }
-    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 0.95 : 0.85, blend)
-    if (hemisphere.current) hemisphere.current.intensity = THREE.MathUtils.lerp(hemisphere.current.intensity, focusRunning ? 1.95 : 1.85, blend)
+    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 0.65 : 0.55, blend)
+    if (hemisphere.current) hemisphere.current.intensity = THREE.MathUtils.lerp(hemisphere.current.intensity, focusRunning ? 1.35 : 1.25, blend)
   })
   return <>
-    <ambientLight ref={ambient} color="#EAF2FF" intensity={0.85} />
-    <hemisphereLight ref={hemisphere} args={['#E6F3FF', '#2E3B4E', 1.85]} />
-    <directionalLight color="#FFFFFF" intensity={3.2} position={[1.2, 4, 6.5]} />
-    <pointLight color="#C9F5F2" intensity={5.5} distance={10} position={[-4.5, 1.5, 3]} />
-    <pointLight color="#FFE4B5" intensity={5.5} distance={10} position={[4.5, 1.5, 3]} />
-    <pointLight ref={rim} color="#4ECDC4" intensity={6.5} position={[-3.5, 3.2, -3]} />
-    <pointLight color="#E5A93C" intensity={5.5} position={[3.5, 2.5, -2.5]} />
+    <ambientLight ref={ambient} color="#EAF2FF" intensity={0.55} />
+    <hemisphereLight ref={hemisphere} args={['#E6F3FF', '#2E3B4E', 1.25]} />
+    <directionalLight color="#FFFFFF" intensity={2.35} position={[1.2, 4, 6.5]} />
+    <pointLight color="#C9F5F2" intensity={3.4} distance={10} position={[-4.5, 1.5, 3]} />
+    <pointLight color="#FFE4B5" intensity={3.4} distance={10} position={[4.5, 1.5, 3]} />
+    <pointLight ref={rim} color="#4ECDC4" intensity={5.2} position={[-3.5, 3.2, -3]} />
+    <pointLight color="#E5A93C" intensity={4.2} position={[3.5, 2.5, -2.5]} />
     <pointLight ref={bounce} color="#4ECDC4" intensity={1.2} position={[0, -1.2, 0.4]} />
   </>
 }
@@ -498,7 +501,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
     <div className="stage-canvas-wrap">
     <StageBoundary fallback={fallback}>
       <Canvas camera={{ position: [0, 1.45, 5.1], fov: 37 }} dpr={[1.25, 2]} shadows={false}
-        onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.32 }}
+        onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.18 }}
         frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
         <ScrollMotion current={scrollCurrent} reduced={reduced} />
