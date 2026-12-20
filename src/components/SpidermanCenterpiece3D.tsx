@@ -128,6 +128,41 @@ function Model({ reduced, focusRunning, pointer, reaction, onSelect, scrollCurre
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
+    const minY = box.min.y + size.y * 0.44
+    const maxY = box.min.y + size.y * 0.56
+    const maxAbsX = size.x * 0.13
+    const frontZThreshold = center.z + size.z * 0.01
+    const flattenStrength = 0.72
+    const vertexWorld = new THREE.Vector3()
+    const worldToLocal = new THREE.Matrix4()
+    obj.traverse(node => {
+      if (!(node instanceof THREE.Mesh) || !node.geometry?.attributes?.position) return
+      // GLTFLoader caches source geometries; isolate this model before editing vertices.
+      node.geometry = node.geometry.clone()
+      const position = node.geometry.attributes.position
+      worldToLocal.copy(node.matrixWorld).invert()
+      let modified = false
+      for (let i = 0; i < position.count; i++) {
+        vertexWorld.fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld)
+        const inY = vertexWorld.y >= minY && vertexWorld.y <= maxY
+        const inX = Math.abs(vertexWorld.x - center.x) <= maxAbsX
+        if (!inY || !inX || vertexWorld.z <= frontZThreshold) continue
+        const yMid = (minY + maxY) * 0.5
+        const yFalloff = 1 - Math.abs(vertexWorld.y - yMid) / ((maxY - minY) * 0.5)
+        const xFalloff = 1 - Math.abs(vertexWorld.x - center.x) / maxAbsX
+        const weight = Math.max(0, yFalloff) * Math.max(0, xFalloff)
+        vertexWorld.z = THREE.MathUtils.lerp(vertexWorld.z, frontZThreshold, weight * flattenStrength)
+        vertexWorld.applyMatrix4(worldToLocal)
+        position.setXYZ(i, vertexWorld.x, vertexWorld.y, vertexWorld.z)
+        modified = true
+      }
+      if (modified) {
+        position.needsUpdate = true
+        node.geometry.computeVertexNormals()
+        node.geometry.computeBoundingBox()
+        node.geometry.computeBoundingSphere()
+      }
+    })
     const restSpine = rig.spine?.quaternion.clone()
     const restHead = rig.head?.quaternion.clone()
     const tracking = [rig.head, rig.neck].filter((bone): bone is THREE.Bone => !!bone).map(bone => {
