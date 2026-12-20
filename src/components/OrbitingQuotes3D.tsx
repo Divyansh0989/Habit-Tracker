@@ -54,7 +54,7 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
         left: r.left - bounds.left, right: r.right - bounds.left,
         top: r.top - bounds.top, bottom: r.bottom - bounds.top,
       })
-      const blocked = Array.from(hero.querySelectorAll('.telemetry-chip,.stage-title,.deck-dock'))
+      const blocked = Array.from(hero.querySelectorAll('.telemetry-chip,.stage-title,.deck-dock,.audio-panel'))
         .map(el => relative(el.getBoundingClientRect()))
       layout.current = {
         left: canvas.left - bounds.left, top: canvas.top - bounds.top,
@@ -76,7 +76,7 @@ export function OrbitingQuotes3D({ nodes, mobileNodes, reduced, scroll }: {
   useFrame(({ clock }) => {
     const { left, top, width, height, blocked, sizes, mobile } = layout.current
     const time = reduced ? 0 : clock.elapsedTime
-    const fade = Math.max(0, 1 - scroll.current * 1.15)
+    const fade = Math.max(0, Math.min(1, (1 - scroll.current) / 0.15))
     if (mobile) {
       const phase = time % 6
       const active = Math.floor(time / 6) % HERO_QUOTES.length

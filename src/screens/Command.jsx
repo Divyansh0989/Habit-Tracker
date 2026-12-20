@@ -1,7 +1,10 @@
 import React, {useState,useEffect} from 'react'
-import {Panel,Orbit,Wave,Gauge,Nodes,Heatmap,Count} from '../components/Instrument'
+import {Panel,Wave,Gauge,Nodes,Heatmap,Count} from '../components/Instrument'
 import {dateKey,daysInMonth} from '../data/seed'
 import {NextActions} from '../components/NextActions'
+import {AudioMemoryDeck} from '../components/AudioMemoryDeck'
+import {ProgressDeck} from '../components/ProgressDeck'
+import '../styles/command-deck.css'
 import {useCommandChoreography} from '../hooks/useCommandChoreography'
 const SpidermanCenterpiece3D=React.lazy(()=>import('../components/SpidermanCenterpiece3D').then(m=>({default:m.SpidermanCenterpiece3D})))
 function useFocusClock(minutes,onRecord) {
@@ -39,10 +42,10 @@ function Chip({id,detail,open,children,side,active=false}) {
     <button className="chip-main" onClick={()=>open(id)} aria-haspopup="dialog"><small>{labels[id]}</small><strong>{detail}</strong>{children}</button>
   </div>
 }
-const HeroStage=React.memo(function HeroStage({rings,dayCount,month,focusRunning,quotes,completion,onWedge,route,go}){
-  return <div className="deck-scene"><React.Suspense fallback={<div className="spiderman-stage stage-loading">Loading 3D stage…</div>}>
-    <SpidermanCenterpiece3D rings={rings} dayCount={dayCount} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={onWedge}
-      fallback={<Orbit route={route} onNavigate={go} rings={rings} dayCount={dayCount} onWedge={onWedge}/>}/>
+const HeroStage=React.memo(function HeroStage({focusRunning,completion}){
+  return <div className="deck-scene"><React.Suspense fallback={<div className="spiderman-stage stage-loading">Loading 3D stage...</div>}>
+    <SpidermanCenterpiece3D focusRunning={focusRunning} completion={completion}
+      fallback={<div className="stage-fallback">3D stage unavailable. The progress deck remains available below.</div>}/>
   </React.Suspense></div>
 })
 function scrollToDeck(id) {
@@ -81,19 +84,19 @@ export function Command({data,update,route,go}) {
   })
   const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
   const quotes=React.useMemo(()=>data.principles.filter(p=>p.pinned).map(p=>p.text),[data.principles])
-  const openHabit=React.useCallback((id,day)=>{setEdit({id,day});scrollToDeck('habit-day-editor')},[])
   const today=dateKey(),todayIndex=(new Date().getDay()+6)%7
   const wellnessCount=['Sleep','Nutrition','Energy','Activity'].filter(k=>data.wellness?.[today]?.[k]!=null).length
   const totalFocus=focus.reduce((n,f)=>n+f.minutes,0)
   const shiftMonth=n=>{const [y,m]=month.split('-').map(Number);setMonth(dateKey(new Date(y,m-1+n,1)).slice(0,7));setEdit(null);setInspector(null)}
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
-  const toggleWedge=React.useCallback((id,day)=>{
+  const toggleDay=(id,day)=>{
     const key=month+'-'+String(day).padStart(2,'0')+'_'+id
     update(d=>{
       const previous=d.edits[key]
       d.edits[key]={...previous,status:previous?.status==='Completed'?'':'Completed'}
     })
-  },[month,update])
+    setCompletion(n=>n+1)
+  }
   const toggleTimer=React.useRef(clock.toggle)
   toggleTimer.current=clock.toggle
   useEffect(()=>{
@@ -117,7 +120,9 @@ export function Command({data,update,route,go}) {
   }
   return <div className="spatial-deck" ref={deck}>
     <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
-    <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={toggleWedge} route={route} go={go}/>
+    <div className="deck-sticky">
+    <HeroStage focusRunning={focusRunning} completion={completion}/>
+    <div className="beat-overview">
     <div className="stage-title">
       <span>PERSONAL OPERATING SYSTEM</span>
       <h2>Chronos Atlas</h2>
@@ -145,8 +150,11 @@ export function Command({data,update,route,go}) {
     </div>
     <div className="deck-dock" aria-label="Habit controls">
       <button aria-label="Previous month" onClick={()=>shiftMonth(-1)}>←</button><span>{monthLabel}</span><button aria-label="Next month" onClick={()=>shiftMonth(1)}>→</button>
-      <button className="dock-new" onClick={()=>{setHabitForm({name:'',target:30,unit:'min'});scrollToDeck('habits-rankings')}}>+ New Habit</button>
+      <button className="dock-new" onClick={()=>{setHabitForm({name:'',target:30,unit:'min'});scrollToDeck('habit-form')}}>+ New Habit</button>
       <button onClick={()=>scrollToDeck('habits-rankings')}>Habits &amp; Rankings</button>
+    </div>
+    </div>
+    <AudioMemoryDeck/>
     </div>
     </section>
     <dialog ref={dialog} className={'deck-inspector '+(['reading','schedule'].includes(inspector)?'from-right':'from-left')} onCancel={e=>{e.preventDefault();setInspector(null)}} onClose={()=>setInspector(null)}
@@ -164,17 +172,18 @@ export function Command({data,update,route,go}) {
       </div>
     </dialog>
     <section className="archive-lower-deck habit-inspector-body" id="habits-rankings" aria-label="Habits and rankings">
-          <span className="deck-beam" aria-hidden="true"/>
-          <div className="lower-deck-heading"><h2>Habits &amp; Rankings</h2><button onClick={()=>scrollToDeck('command-stage')}>↑ Back to Stage</button></div>
-          <div className="matrix-toolbar"><div className="orbit-heading"><span>ORBITAL HABIT MATRIX</span><label><input aria-label="Selected month" type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setEdit(null)}}}/></label></div>
-            <label>Habit &amp; day<select aria-label="Select habit and day" value={edit?edit.id+'|'+edit.day:''} onChange={e=>{if(e.target.value){const [id,day]=e.target.value.split('|');setEdit({id,day:Number(day)})}else setEdit(null)}}><option value="">Select a day…</option>{rings.flatMap(h=>Array.from({length:daysInMonth(month)},(_,i)=><option key={h.id+'|'+i} value={h.id+'|'+(i+1)}>{h.name} · {i+1}</option>))}</select></label>
-            <button className="btn-amber" onClick={()=>setHabitForm({name:'',target:30,unit:'min'})}>+ New Habit</button></div>
-          <div className="orbit-legend">{rings.map((h,i)=><span className="habit-chip" key={h.id}><i className={i%2?'cyan-dot':'amber-dot'}/><b>{h.name}</b><span className="chip-actions"><button onClick={()=>setHabitForm({...h})}>Edit</button><button onClick={()=>setHabitForm({deleteId:h.id,name:h.name})}>Delete</button></span></span>)}</div>
+      <div className="lower-deck-heading"><h2>Habits &amp; Rankings</h2><button onClick={()=>scrollToDeck('command-stage')}>Back to Stage</button></div>
+      <span className="deck-beam" aria-hidden="true"/>
+      <ProgressDeck habits={data.habits} edits={data.edits} month={month} shiftMonth={shiftMonth}
+        onToggle={toggleDay} onNew={()=>{setHabitForm({name:'',target:30,unit:'min'});scrollToDeck('habit-form')}}
+        onEdit={row=>{setHabitForm({...data.habits.find(h=>h.id===row.id)});scrollToDeck('habit-form')}}
+        onDelete={row=>{setHabitForm({deleteId:row.id,name:row.name});scrollToDeck('habit-form')}}/>
+      <div id="habit-form">
           {habitForm&&(habitForm.deleteId?<div className="inline-editor">Delete {habitForm.name}? <button onClick={()=>{update(d=>{d.habits=d.habits.filter(h=>h.id!==habitForm.deleteId)});setHabitForm(null)}}>Confirm Delete</button><button onClick={()=>setHabitForm(null)}>Cancel</button></div>:<form onSubmit={e=>{e.preventDefault();update(d=>{if(habitForm.id)Object.assign(d.habits.find(h=>h.id===habitForm.id),habitForm);else d.habits.push({...habitForm,id:String(Date.now())})});setHabitForm(null)}}><label>Habit Name<input required value={habitForm.name} onChange={e=>setHabitForm({...habitForm,name:e.target.value})}/></label><label>Daily Target<input type="number" min="1" value={habitForm.target} onChange={e=>setHabitForm({...habitForm,target:+e.target.value})}/></label><button>Save Habit</button><button type="button" onClick={()=>setHabitForm(null)}>Cancel</button></form>)}
           {edit&&<div className="inline-editor" id="habit-day-editor"><div className="readout"><b>{selected?.name} · {month}-{String(edit.day).padStart(2,'0')}</b><button onClick={()=>setEdit(null)}>Close</button></div><div className="actions">{['Completed','Partial','Skipped',''].map(s=><button className={(entry?.status||'')===s?'active':''} key={s} onClick={()=>saveEdit(s,entry?.note||'')}>{s||'Empty'}</button>)}</div><label>Notes<input value={entry?.note||''} onChange={e=>saveEdit(entry?.status||'Partial',e.target.value)}/></label></div>}
+      </div>
           <NextActions data={data} go={path=>{setInspector(null);go(path)}} onHabit={id=>{setMonth(today.slice(0,7));setEdit({id,day:new Date().getDate()});scrollToDeck('habit-day-editor')}} onTimer={()=>setInspector('timer')}/>
           <Panel title="Habit Rankings & Persistence" code="STAT.05"><div className="table-wrap"><table><thead><tr><th>RANK</th><th>HABIT</th><th>COMPLETION</th><th>CURRENT STREAK</th><th>VOLUME</th></tr></thead><tbody>{rings.slice().sort((a,b)=>count(b)-count(a)).map((h,i)=>{let streak=0;for(let d=new Date().getDate();d>0&&h.days[d]==='Completed';d--)streak++;const total=Object.values(h.days).filter(Boolean).length;const percent=total?Math.round(count(h)/total*100):0;return <tr key={h.id}><td>{i+1}</td><td>{h.name}</td><td><span className="rank-completion"><span className="rank-progress" aria-hidden="true"><i style={{width:percent+'%'}}/></span>{percent}%</span></td><td>{streak} DAYS</td><td>{count(h)} / {total}</td></tr>})}</tbody></table></div></Panel>
     </section>
   </div>
 }
-

@@ -10,73 +10,57 @@ export function useCommandChoreography(root) {
     const element = root.current
     if (!element) return
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let context
-    let mounted = true
-    let refreshFrame = 0
+    let context, frame = 0, mounted = true
+    const clamp = n => Math.max(0, Math.min(1, n))
     const sync = () => {
-      const atTop = window.scrollY <= 4
-      const progress = media.matches || atTop ? 0 : getCommandScrollProgress()
-      element.style.setProperty('--zone-progress', String(progress))
-      element.style.setProperty('--zone-fade', String(Math.max(0, 1 - progress * 1.15)))
-      element.style.setProperty('--zone-events', progress > 0.65 ? 'none' : 'auto')
-      element.style.setProperty('--rail-progress', String(progress))
+      const p = getCommandScrollProgress()
+      const overview = media.matches ? Number(p < 0.42) : 1 - clamp((p - 0.28) / 0.17)
+      const audio = media.matches ? Number(p >= 0.42 && p < 0.95) : clamp((p - 0.42) / 0.1) * (1 - clamp((p - 0.85) / 0.15))
+      const stage = media.matches ? Number(p < 1) : 1 - clamp((p - 0.85) / 0.15)
+      element.style.setProperty('--zone-progress', String(p))
+      element.style.setProperty('--overview-fade', String(overview))
+      element.style.setProperty('--audio-fade', String(audio))
+      element.style.setProperty('--stage-fade', String(stage))
+      element.style.setProperty('--rail-progress', String(p))
+      const overviewNode = element.querySelector('.beat-overview')
+      const audioNode = element.querySelector('.beat-audio')
+      if (overviewNode) overviewNode.inert = overview < 0.5
+      if (audioNode) audioNode.inert = audio < 0.5
     }
     const refresh = () => {
       if (!mounted) return
-      cancelAnimationFrame(refreshFrame)
-      refreshFrame = requestAnimationFrame(() => {
-        if (!mounted) return
-        sync()
-        ScrollTrigger.refresh()
-      })
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => { if (mounted) { sync(); ScrollTrigger.refresh() } })
     }
-    const setupDeck = () => {
+    const setup = () => {
       context?.revert()
-      if (media.matches) return
-      context = gsap.context(() => {
+      if (!media.matches) context = gsap.context(() => {
         const deck = element.querySelector('.archive-lower-deck')
         gsap.fromTo('.deck-beam', { scaleX: 0 }, {
           scaleX: 1, transformOrigin: 'left center', ease: 'none',
           scrollTrigger: { trigger: deck, start: 'top 95%', end: 'top 65%', scrub: true, invalidateOnRefresh: true },
         })
-        const reveal = (selector, trigger, y, stagger) => {
-          if (!element.querySelector(selector)) return
-          gsap.from(selector, {
-            y, opacity: 0, duration: 0.45, stagger, ease: 'power3.out',
-            scrollTrigger: { trigger, start: 'top 90%', once: true },
-          })
-        }
-        reveal('.orbit-legend .habit-chip', '.orbit-legend', 18, 0.05)
-        reveal('.next-actions button', '.next-actions', 22, 0.055)
-        reveal('.archive-lower-deck tbody tr', '.archive-lower-deck .table-wrap', 12, 0.045)
-        if (element.querySelector('.rank-progress i')) {
-          gsap.from('.rank-progress i', {
-            scaleX: 0, transformOrigin: 'left center', duration: 0.7, ease: 'power2.out', stagger: 0.045,
-            scrollTrigger: { trigger: element.querySelector('.archive-lower-deck .table-wrap'), start: 'top 90%', once: true },
-          })
-        }
       }, element)
+      sync()
+      refresh()
     }
-    const changeMotion = () => { setupDeck(); sync(); refresh() }
-    sync()
-    setupDeck()
+    setup()
     window.addEventListener('scroll', sync, { passive: true })
-    window.addEventListener('resize', sync)
+    window.addEventListener('resize', refresh)
     window.addEventListener('load', refresh)
     window.addEventListener('chronos:stage-ready', refresh)
-    media.addEventListener('change', changeMotion)
+    media.addEventListener('change', setup)
     document.fonts?.ready.then(refresh)
-    refresh()
     return () => {
       mounted = false
-      cancelAnimationFrame(refreshFrame)
+      cancelAnimationFrame(frame)
       window.removeEventListener('scroll', sync)
-      window.removeEventListener('resize', sync)
+      window.removeEventListener('resize', refresh)
       window.removeEventListener('load', refresh)
       window.removeEventListener('chronos:stage-ready', refresh)
-      media.removeEventListener('change', changeMotion)
+      media.removeEventListener('change', setup)
       context?.revert()
-      for (const property of ['--zone-progress', '--zone-fade', '--zone-events', '--rail-progress']) element.style.removeProperty(property)
+      for (const p of ['--zone-progress','--overview-fade','--audio-fade','--stage-fade','--rail-progress']) element.style.removeProperty(p)
     }
   }, [root])
 }

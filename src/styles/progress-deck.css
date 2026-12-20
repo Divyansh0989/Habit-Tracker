@@ -1,0 +1,56 @@
+.progress-deck,.habit-grid-section{display:grid;gap:16px}
+.progress-deck,.habit-grid-section{background:#06080b}
+.progress-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.progress-heading small,.progress-heading>span,.progress-kpi small{font:500 11px var(--font-mono);color:#9fb0c4}
+.progress-heading h2{font:700 clamp(24px,3vw,42px) var(--font-display);letter-spacing:-.03em;margin:4px 0}
+.progress-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(120px,.65fr) minmax(140px,.9fr);gap:14px}
+.progress-panel,.progress-kpi,.habit-grid-section .tracker-scroll{
+  background:#0b0f15;border:1px solid rgba(255,255,255,.08);padding:16px;min-width:0
+}
+.progress-panel h3{font:600 17px var(--font-ui);margin:0 0 14px}
+.kpi-stack{display:grid;gap:8px}
+.progress-kpi{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px}
+.progress-kpi strong,.progress-donut strong,.performance-table td:not(:first-child){font:500 20px var(--font-mono);font-variant-numeric:tabular-nums}
+.progress-donut{position:relative;width:min(160px,85%);margin:auto;aspect-ratio:1}
+.progress-donut svg{width:100%;height:100%;transform:rotate(-90deg)}
+.donut-track,.donut-fill{fill:none;stroke-width:9}
+.donut-track{stroke:#26333d}
+.donut-fill{stroke:url(#progress-gradient);transition:stroke-dashoffset .25s}
+.progress-donut strong{position:absolute;inset:0;display:grid;place-items:center}
+.progress-chart{display:flex;gap:8px;min-width:0}
+.chart-axis{height:130px;display:flex;flex-direction:column;justify-content:space-between;font:10px var(--font-mono);color:#9fb0c4}
+.chart-bars{display:flex;flex:1;gap:clamp(3px,1vw,14px);min-width:0}
+.chart-column{flex:1;min-width:0;text-align:center;font:10px var(--font-mono);color:#9fb0c4}
+.bar-track{height:130px;display:flex;align-items:end;justify-content:center;background:repeating-linear-gradient(to top,rgba(255,255,255,.07) 0 1px,transparent 1px 25%)}
+.bar-track i{display:block;width:65%;max-width:40px;background:linear-gradient(to top,#277b79,#4ecdc4);transition:height .25s}
+.chart-column>span:not(.sr-only),.chart-column>small{display:block;margin-top:5px;white-space:nowrap}
+.daily-chart{overflow-x:auto;padding-bottom:5px}
+.daily-chart .chart-bars{min-width:620px;gap:4px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.progress-table-wrap,.tracker-scroll{overflow-x:auto}
+.performance-table,.tracker-table{width:100%;border-collapse:collapse}
+.performance-table th,.performance-table td,.tracker-table th,.tracker-table td{padding:8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
+.performance-table td:not(:first-child){font-size:13px}
+.performance-bar{display:block;min-width:70px;height:6px;background:#26333d}
+.performance-bar i{display:block;height:100%;background:linear-gradient(90deg,#4ecdc4,#e5a93c)}
+.habit-grid-section .tracker-scroll{padding:0}
+.tracker-table{width:max-content;min-width:100%}
+.tracker-table th,.tracker-table td{text-align:center;padding:6px 7px}
+.tracker-table thead th{font:500 11px var(--font-mono);color:#9fb0c4;background:#111923}
+.tracker-table .sticky-habit{position:sticky;left:0;z-index:1;background:#101720;text-align:left;min-width:155px;max-width:210px}
+.tracker-row-actions{display:inline-flex;gap:3px;opacity:.55;margin-left:5px}
+.tracker-row-actions button{padding:2px 5px}
+.tracker-table input[type=checkbox]{
+  appearance:none;display:block;width:22px;height:22px;margin:auto;cursor:pointer;
+  border:1px solid rgba(255,255,255,.22);background:#141b24;border-radius:3px
+}
+.tracker-table input[type=checkbox]:checked{background:#4ecdc4;border-color:#4ecdc4;box-shadow:0 0 7px rgba(78,205,196,.25)}
+.tracker-table input[type=checkbox]:checked:after{content:'✓';color:#061011;font-weight:700;display:grid;place-items:center;height:100%}
+.tracker-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tracker-controls span{font:500 12px var(--font-mono)}
+@media(max-width:850px){.progress-top{grid-template-columns:1fr 1fr}.progress-top>.progress-panel:first-child{grid-column:1/-1}}
+@media(max-width:480px){.progress-panel,.progress-kpi{padding:10px}.progress-top{gap:8px}.tracker-table .sticky-habit{min-width:125px;max-width:145px}}
+@media(prefers-reduced-motion:reduce){.bar-track i,.donut-fill{transition:none}}
+
+.chart-column,.daily-chart{position:relative}
+.progress-deck,.habit-grid-section,.progress-panel{min-width:0}

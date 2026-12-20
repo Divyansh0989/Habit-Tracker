@@ -1,0 +1,76 @@
+/* Sticky command stage */
+.deck-hero{height:220vh;min-height:0;padding:0}
+.deck-sticky{position:sticky;top:0;height:100dvh;overflow:hidden;background:#06080b;isolation:isolate}
+.deck-sticky .deck-scene{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:var(--stage-fade,1);z-index:0}
+.deck-sticky .deck-scene .stage-canvas-wrap{opacity:1;pointer-events:auto;visibility:visible}
+.deck-sticky .beat-overview,.deck-sticky .beat-audio{position:absolute;inset:0;pointer-events:none}
+.deck-sticky .beat-overview{z-index:3;opacity:var(--overview-fade,1)}
+.deck-sticky .beat-overview .telemetry-chip,.deck-sticky .beat-overview .deck-dock{pointer-events:auto;opacity:1}
+.deck-sticky .beat-audio{z-index:4;opacity:var(--audio-fade,0)}
+.deck-sticky .audio-panel{
+  position:absolute;top:50%;transform:translateY(-50%);width:clamp(230px,21vw,300px);
+  padding:18px;background:rgba(18,25,36,.94);border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 8px 28px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14);pointer-events:auto
+}
+.audio-player{left:clamp(48px,4.5vw,76px)}
+.memory-list{right:clamp(48px,4.5vw,76px)}
+.audio-eyebrow,.audio-time,.audio-badge,.audio-player small{
+  font:500 11px var(--font-mono);color:#9fb0c4;letter-spacing:.04em
+}
+.audio-eyebrow{color:#4ecdc4;display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.audio-player h2{font:700 24px var(--font-display);margin:4px 0}
+.audio-player p{color:#9fb0c4;margin:4px 0 12px}
+.audio-badge{display:block;color:#e5a93c;margin:8px 0}
+.audio-player input[type=range]{accent-color:#4ecdc4;width:100%}
+.audio-time,.audio-controls,.audio-volume{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.audio-controls{margin:10px 0;flex-wrap:wrap}
+.audio-controls button,.memory-list button{min-height:34px;border:1px solid rgba(255,255,255,.12);background:#101923}
+.audio-volume input{max-width:110px}
+.equalizer{display:flex;align-items:end;gap:3px;height:16px}
+.equalizer i{width:3px;height:7px;background:#4ecdc4;transform-origin:bottom}
+.equalizer.playing i{animation:equalize .7s ease-in-out infinite alternate}
+.equalizer i:nth-child(2){animation-delay:-.3s}
+.equalizer i:nth-child(3){animation-delay:-.5s}
+.equalizer i:nth-child(4){animation-delay:-.2s}
+@keyframes equalize{to{transform:scaleY(2)}}
+.memory-list button{display:flex;text-align:left;align-items:center;gap:10px;width:100%;padding:8px;margin:4px 0}
+.memory-list button[aria-pressed=true]{border-color:#4ecdc4;background:#15272d}
+.memory-list button>span,.memory-list small{font:11px var(--font-mono);color:#9fb0c4}
+.memory-list strong,.memory-list small{display:block}
+@media(max-width:767px){
+  .deck-sticky .deck-scene{top:42px;height:43%;width:100%}
+  .deck-sticky .deck-hero,.deck-hero{height:220vh}
+  .deck-sticky .stage-title{position:absolute;left:10px;top:48px;bottom:auto;margin:0;padding:5px 7px;max-width:145px}
+  .deck-sticky .stage-title span{font-size:7px}
+  .deck-sticky .stage-title h2{font-size:19px}
+  .deck-sticky .stage-title p{font-size:10px}
+  .deck-sticky .deck-chips{
+    position:absolute;bottom:60px;left:10px;right:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px
+  }
+  .deck-sticky .deck-chips .telemetry-chip{position:static;width:auto;padding:7px 10px;max-width:none}
+  .deck-sticky .chip-main{gap:2px}
+  .deck-sticky .chip-main strong{font-size:18px}
+  .deck-sticky .chip-main small{font-size:10px}
+  .deck-sticky .deck-dock{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);margin:0;white-space:nowrap;flex-wrap:nowrap;padding:4px 6px}
+  .deck-sticky .deck-dock button{padding:4px 5px}
+  .deck-sticky .audio-panel{top:auto;bottom:10px;transform:none;width:calc(50% - 13px);padding:9px}
+  .deck-sticky .audio-player{left:8px}
+  .deck-sticky .memory-list{right:8px}
+  .audio-eyebrow{font-size:9px;margin-bottom:6px}
+  .audio-player h2{font-size:17px}
+  .audio-player p,.audio-volume{font-size:10px}
+  .audio-controls{gap:3px;margin:5px 0}
+  .audio-controls button,.memory-list button{min-height:28px;padding:4px;font-size:10px}
+  .memory-list button{margin:2px 0;gap:4px}
+  .memory-list small,.memory-list button>span{font-size:9px}
+  .audio-badge{font-size:9px}
+  .deck-sticky .mobile-quotes{bottom:0;height:32px;font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.equalizer.playing i{animation:none}}
+
+/* Keep the sticky viewport flush with the page at every breakpoint. */
+.spatial-deck .deck-hero{height:220vh;min-height:0;padding:0}
+
+@media(max-width:767px){
+  .deck-sticky .deck-scene{height:calc(65% - 42px)}
+}
