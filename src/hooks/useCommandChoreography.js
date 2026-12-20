@@ -15,8 +15,10 @@ export function useCommandChoreography(root) {
     const smooth = n => n * n * (3 - 2 * n)
     const sync = () => {
       const p = getCommandScrollProgress()
-      const overview = media.matches ? Number(p < 0.42) : 1 - smooth(clamp((p - 0.28) / 0.17))
-      const audio = media.matches ? Number(p >= 0.42 && p < 0.95) : 1 - smooth(clamp((p - 0.3) / 0.3))
+      const overview = media.matches ? Number(p < 0.45) : 1 - smooth(clamp((p - 0.28) / 0.17))
+      const audio = media.matches
+        ? Number(p >= 0.45 && p < 0.7)
+        : smooth(clamp((p - 0.45) / 0.08)) * (1 - smooth(clamp((p - 0.62) / 0.08)))
       const pageRange = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
       const depth = clamp(window.scrollY / pageRange)
       const depthLabel = element.querySelector('.scroll-depth')
@@ -32,12 +34,18 @@ export function useCommandChoreography(root) {
       element.style.setProperty('--zone-progress', String(p))
       element.style.setProperty('--overview-fade', String(overview))
       element.style.setProperty('--audio-fade', String(audio))
-      element.style.setProperty('--music-visibility', audio > 0 ? 'visible' : 'hidden')
       element.style.setProperty('--rail-progress', String(p))
       const overviewNode = element.querySelector('.beat-overview')
       const audioNode = element.querySelector('.music-orbit-overlay')
       if (overviewNode) overviewNode.inert = overview < 0.5
-      if (audioNode) audioNode.inert = audio < 0.5
+      if (audioNode) {
+        const active = audio >= 0.5
+        audioNode.style.opacity = String(audio)
+        audioNode.style.visibility = active ? 'visible' : 'hidden'
+        audioNode.style.pointerEvents = active ? 'auto' : 'none'
+        audioNode.inert = !active
+        audioNode.setAttribute('aria-hidden', String(!active))
+      }
     }
     const refresh = () => {
       if (!mounted) return
@@ -74,7 +82,7 @@ export function useCommandChoreography(root) {
       window.removeEventListener('chronos:stage-ready', refresh)
       media.removeEventListener('change', setup)
       context?.revert()
-      for (const p of ['--cue-fade','--heading-fade','--zone-progress','--overview-fade','--audio-fade','--music-visibility','--stage-fade','--stage-interaction','--shards-motion','--rail-progress']) element.style.removeProperty(p)
+      for (const p of ['--cue-fade','--heading-fade','--zone-progress','--overview-fade','--audio-fade','--stage-fade','--stage-interaction','--shards-motion','--rail-progress']) element.style.removeProperty(p)
     }
   }, [root])
 }

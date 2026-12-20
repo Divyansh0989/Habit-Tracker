@@ -31,7 +31,7 @@
 .spatial-deck .corridor-wing .tracker-table th,.spatial-deck .corridor-wing .tracker-table td{padding:4px}
 .spatial-deck .corridor-wing .tracker-table .sticky-habit{min-width:110px;max-width:140px}
 .spatial-deck .corridor-wing .daily-chart .chart-bars{min-width:620px}
-.music-orbit-overlay{position:absolute;inset:0;z-index:4;opacity:var(--audio-fade,0);pointer-events:none}
+.music-orbit-overlay{position:absolute;inset:0;z-index:4;opacity:0;visibility:hidden;pointer-events:none}
 .music-orbit-cards{position:absolute;inset:0;pointer-events:none}
 .music-orbit-card,.music-orbit-overlay .audio-pill{
  position:absolute;top:0;left:0;pointer-events:auto;color:#f5f8fc;
@@ -73,7 +73,6 @@
   translate:none!important;transform:none!important
  }
 }
-.music-orbit-overlay{visibility:var(--music-visibility,hidden)}
 .music-orbit-overlay .pill-track,.music-orbit-overlay .pill-controls,
 .music-orbit-overlay .pill-timeline,.music-orbit-overlay .pill-volume{display:flex;align-items:center;gap:6px}
 .music-orbit-overlay .pill-track{white-space:nowrap}

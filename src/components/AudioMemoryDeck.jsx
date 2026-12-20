@@ -58,7 +58,7 @@ export function AudioMemoryDeck({ nodes, hovered }) {
     if (el.paused) el.play().catch(() => setPlaying(false))
     else el.pause()
   }
-  return <div ref={root} className="music-orbit-overlay" aria-label="Music and memories">
+  return <div ref={root} className="music-orbit-overlay" aria-label="Music and memories" aria-hidden="true" inert style={{ opacity:0, visibility:'hidden', pointerEvents:'none' }}>
     <div className="music-orbit-cards">
       {musicTracks.map((t,i)=><button key={t.id} ref={el=>{nodes.current[i]=el}} className="music-orbit-card"
         aria-pressed={i===index} onPointerEnter={()=>{hovered.current=true}} onPointerLeave={()=>{hovered.current=false}}
