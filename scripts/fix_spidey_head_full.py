@@ -7,7 +7,9 @@ from pathlib import Path
 
 # Pipeline knobs. Always rebuild from the uncut Blender source below.
 NECK_CUT_FRACTION = 0.865
-INWARD_TUCK_SCALE = 0.95
+# Keep the split rings coincident so rotating the head cannot expose a notch.
+# An inward scale opened a visible gap at the neck seam.
+INWARD_TUCK_SCALE = 1.0
 BOUNDARY_BAND = 0.010
 HEAD_ROTATION_CLAMP = (0.32, 0.14)  # yaw, pitch in radians; mirrored in SpidermanCenterpiece3D.tsx
 
@@ -64,6 +66,15 @@ if len(source_meshes) > 1:
 body.name = "SpiderManBody"
 body.data.name = "SpiderManCombinedMesh"
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+
+# Weld only coincident source vertices before cutting; this avoids duplicate
+# points where the imported material pieces share the same neck surface.
+weld = bmesh.new()
+weld.from_mesh(body.data)
+bmesh.ops.remove_doubles(weld, verts=list(weld.verts), dist=1e-6)
+weld.to_mesh(body.data)
+weld.free()
+body.data.update()
 
 before_ptrs = {obj.as_pointer() for obj in bpy.data.objects}
 bpy.ops.object.mode_set(mode="EDIT")
@@ -138,10 +149,12 @@ origin_target = Vector((center_x, center_y, neck_cut_z))
 assert (head.matrix_world.translation - origin_target).length < 0.005, "SpideyHead origin is off the neck seam"
 assert all(abs(value - 1.0) < 1e-5 for value in head.scale), f"Unexpected SpideyHead scale: {tuple(head.scale)}"
 assert all(abs(value - 1.0) < 1e-5 for value in body.scale), f"Unexpected SpiderManBody scale: {tuple(body.scale)}"
-head_boundary_points = {tuple(round(value, 5) for value in (head.matrix_world @ vertex.co)) for vertex in head.data.vertices if abs((head.matrix_world @ vertex.co).z - neck_cut_z) <= BOUNDARY_BAND}
-body_boundary_points = {tuple(round(value, 5) for value in (body.matrix_world @ vertex.co)) for vertex in body.data.vertices if abs((body.matrix_world @ vertex.co).z - neck_cut_z) <= BOUNDARY_BAND}
-assert not head_boundary_points.intersection(body_boundary_points), "Overlapping duplicate vertices detected at the cut boundary"
-print(f"Integrity OK: head verts={len(head.data.vertices)}, boundary verts tucked={len(boundary)}, materials={sorted(used_head_materials)}")
+head_boundary_points = [tuple(round(value, 5) for value in (head.matrix_world @ vertex.co)) for vertex in head.data.vertices if abs((head.matrix_world @ vertex.co).z - neck_cut_z) <= 1e-5]
+body_boundary_points = [tuple(round(value, 5) for value in (body.matrix_world @ vertex.co)) for vertex in body.data.vertices if abs((body.matrix_world @ vertex.co).z - neck_cut_z) <= 1e-5]
+assert len(head_boundary_points) == len(set(head_boundary_points)), "Duplicate head vertices found along the neck boundary"
+assert len(body_boundary_points) == len(set(body_boundary_points)), "Duplicate body vertices found along the neck boundary"
+assert set(head_boundary_points) == set(body_boundary_points), "Head/body neck rings do not meet cleanly"
+print(f"Integrity OK: head verts={len(head.data.vertices)}, matching seam verts={len(head_boundary_points)}, materials={sorted(used_head_materials)}")
 print(f"Origin=({center_x:.6f},{center_y:.6f},{neck_cut_z:.6f}); scales head/body={tuple(head.scale)}/{tuple(body.scale)}; rotation clamp={HEAD_ROTATION_CLAMP}")
 
 bpy.ops.object.select_all(action="DESELECT")
