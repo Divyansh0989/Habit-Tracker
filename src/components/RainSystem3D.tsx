@@ -1,0 +1,177 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+
+// Seeded decoration keeps the skyline and initial rain stable across mounts.
+function makeNoise(seed: number) {
+  return () => {
+    seed = seed * 16807 % 2147483647
+    return (seed - 1) / 2147483646
+  }
+}
+
+export function RainSystem3D({ reduced }: { reduced: boolean }) {
+  const material = useRef<THREE.LineBasicMaterial>(null)
+  const rainSelected = useRef(false)
+  const intensity = useRef(0)
+  const invalidate = useThree(s => s.invalidate)
+  const rain = useMemo(() => {
+    const random = makeNoise(7123)
+    const count = 450
+    const positions = new Float32Array(count * 6)
+    const speeds = new Float32Array(count)
+    for (let i = 0; i < count; i++) {
+      const a = random() * Math.PI * 2, r = Math.sqrt(random())
+      const x = Math.cos(a) * r * 9, z = -1 + Math.sin(a) * r * 5
+      const y = -2.5 + random() * 9.5
+      const k = i * 6
+      positions.set([x, y, z, x - 0.06, y - 0.55, z], k)
+      speeds[i] = 3.5 + random() * 3
+    }
+    const geometry = new THREE.BufferGeometry()
+    const position = new THREE.BufferAttribute(positions, 3)
+    position.setUsage(THREE.DynamicDrawUsage)
+    geometry.setAttribute('position', position)
+    return { geometry, position, positions, speeds }
+  }, [])
+  useEffect(() => () => rain.geometry.dispose(), [rain])
+  useEffect(() => {
+    const select = (event: Event) => {
+      rainSelected.current = (event as CustomEvent<number>).detail === 2
+      if (reduced) intensity.current = Number(rainSelected.current)
+      invalidate()
+    }
+    window.addEventListener('chronos:memory-select', select)
+    return () => window.removeEventListener('chronos:memory-select', select)
+  }, [reduced, invalidate])
+  useFrame((_, delta) => {
+    intensity.current = reduced ? Number(rainSelected.current)
+      : THREE.MathUtils.damp(intensity.current, Number(rainSelected.current), 4, delta)
+    if (material.current) material.current.opacity = 0.22 + intensity.current * 0.1
+    if (reduced) return
+    const dt = Math.min(delta, 0.05)
+    for (let i = 0; i < rain.speeds.length; i++) {
+      const k = i * 6
+      const fall = rain.speeds[i] * dt
+      let y = rain.positions[k + 1] - fall
+      if (y < -2.5) y = 7 - ((-2.5 - y) % 9.5)
+      const x = rain.positions[k] - fall * (0.06 / 0.55)
+      const wrappedX = x < -9 ? x + 18 : x
+      rain.positions[k] = wrappedX
+      rain.positions[k + 1] = y
+      rain.positions[k + 3] = wrappedX - 0.06 - intensity.current * 0.015
+      rain.positions[k + 4] = y - 0.55
+    }
+    rain.position.needsUpdate = true
+  })
+  return <lineSegments geometry={rain.geometry} frustumCulled={false}>
+    <lineBasicMaterial ref={material} color="#A8D8EA" transparent opacity={0.22} depthWrite={false} />
+  </lineSegments>
+}
+
+export function DaisRainRipples({ reduced }: { reduced: boolean }) {
+  const mesh = useRef<THREE.InstancedMesh>(null)
+  const ripples = useMemo(() => {
+    const random = makeNoise(917)
+    const drops = Array.from({ length: 8 }, (_, i) => ({
+      x: 0, y: 0, phase: i / 8, life: 0.6 + random() * 0.45,
+    }))
+    const relocate = (drop: typeof drops[number]) => {
+      const angle = random() * Math.PI * 2
+      const radius = Math.sqrt(0.7 ** 2 + random() * (2.02 ** 2 - 0.7 ** 2))
+      drop.x = Math.cos(angle) * radius
+      drop.y = Math.sin(angle) * radius
+    }
+    drops.forEach(relocate)
+    return { drops, relocate, matrix: new THREE.Object3D(), color: new THREE.Color(),
+      cyan: new THREE.Color('#4ECDC4'), amber: new THREE.Color('#E5A93C') }
+  }, [])
+  useFrame((_, delta) => {
+    if (!mesh.current) return
+    for (let i = 0; i < ripples.drops.length; i++) {
+      const drop = ripples.drops[i]
+      if (!reduced) drop.phase += Math.min(delta, 0.05) / drop.life
+      if (drop.phase >= 1) {
+        drop.phase %= 1
+        ripples.relocate(drop)
+      }
+      const radius = 0.025 + drop.phase * 0.16
+      ripples.matrix.position.set(drop.x, drop.y, 0.055)
+      ripples.matrix.scale.setScalar(radius)
+      ripples.matrix.updateMatrix()
+      mesh.current.setMatrixAt(i, ripples.matrix.matrix)
+      ripples.color.copy(i % 2 ? ripples.cyan : ripples.amber).multiplyScalar(1 - drop.phase)
+      mesh.current.setColorAt(i, ripples.color)
+    }
+    mesh.current.instanceMatrix.needsUpdate = true
+    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
+  })
+  return <instancedMesh ref={mesh} args={[undefined, undefined, 8]} frustumCulled={false}>
+    <ringGeometry args={[0.94, 1, 32]} />
+    <meshBasicMaterial transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
+  </instancedMesh>
+}
+
+export function NightSkyline() {
+  const buildings = useRef<THREE.InstancedMesh>(null)
+  const windows = useRef<THREE.InstancedMesh>(null)
+  const buildingGeometry = useMemo(() => {
+    const geometry = new THREE.PlaneGeometry(1, 1)
+    const bottom = new THREE.Color('#030508'), top = new THREE.Color('#111b26')
+    const colors = new Float32Array(12)
+    for (let i = 0; i < 4; i++) (i < 2 ? top : bottom).toArray(colors, i * 3)
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    return geometry
+  }, [])
+  useEffect(() => () => buildingGeometry.dispose(), [buildingGeometry])
+  const city = useMemo(() => {
+    const random = makeNoise(3389)
+    const blocks: { x: number; y: number; w: number; h: number }[] = []
+    let x = -17
+    while (x < 17) {
+      const w = 0.45 + random() * 0.95
+      const h = 1.3 + random() * 3.5
+      blocks.push({ x: x + w / 2, y: -3.3 + h / 2, w, h })
+      x += w + 0.07 + random() * 0.16
+    }
+    const lights = Array.from({ length: 32 }, (_, i) => {
+      const block = blocks[Math.floor(random() * blocks.length)]
+      return { x: block.x + (random() - 0.5) * block.w * 0.7,
+        y: block.y + (random() - 0.5) * block.h * 0.8, cyan: i % 3 === 0 }
+    })
+    return { blocks, lights }
+  }, [])
+  useEffect(() => {
+    const object = new THREE.Object3D()
+    const color = new THREE.Color()
+    if (buildings.current) {
+      city.blocks.forEach((b, i) => {
+        object.position.set(b.x, b.y, -7.5)
+        object.scale.set(b.w, b.h, 1)
+        object.updateMatrix()
+        buildings.current!.setMatrixAt(i, object.matrix)
+      })
+      buildings.current.instanceMatrix.needsUpdate = true
+    }
+    if (windows.current) {
+      city.lights.forEach((w, i) => {
+        object.position.set(w.x, w.y, -7.48)
+        object.scale.set(0.035, 0.065, 1)
+        object.updateMatrix()
+        windows.current!.setMatrixAt(i, object.matrix)
+        windows.current!.setColorAt(i, color.set(w.cyan ? '#4ECDC4' : '#E5A93C'))
+      })
+      windows.current.instanceMatrix.needsUpdate = true
+      if (windows.current.instanceColor) windows.current.instanceColor.needsUpdate = true
+    }
+  }, [city])
+  return <>
+    <instancedMesh ref={buildings} geometry={buildingGeometry} args={[undefined, undefined, city.blocks.length]} frustumCulled={false}>
+      <meshBasicMaterial vertexColors transparent opacity={0.75} depthWrite={false} fog={false} />
+    </instancedMesh>
+    <instancedMesh ref={windows} args={[undefined, undefined, city.lights.length]} frustumCulled={false}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial color="white" transparent opacity={0.35} depthWrite={false} fog={false} />
+    </instancedMesh>
+  </>
+}

@@ -55,6 +55,16 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
     if (rightArc.current) rightArc.current.rotation.y = -Math.sin(clock.elapsedTime * 0.15) * 0.12
   })
   return <>
+    <mesh position={[-2.5, -1.8, -4.4]} scale={[15, 2.1, 1]}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={halo} color="#8DAFC3" transparent opacity={0.055}
+        blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+    </mesh>
+    <mesh position={[3.2, -1.4, -5.2]} scale={[11, 1.8, 1]}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={halo} color="#4ECDC4" transparent opacity={0.035}
+        blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+    </mesh>
     <mesh position={[0, 0.25, -1.8]}>
       <planeGeometry args={[5.8, 6.5]} />
       <meshBasicMaterial map={backdrop} transparent blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />

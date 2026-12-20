@@ -6,6 +6,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { AudioMemoryDeck } from './AudioMemoryDeck'
 import { MusicOrbitMotion } from './OrbitingMusicSphere3D'
 import '../styles/spatial-corridor.css'
+import { RainSystem3D, DaisRainRipples, NightSkyline } from './RainSystem3D'
 import { HabitBand } from './HabitBand'
 import { StageSurroundings } from './StageSurroundings'
 import { getCommandScrollProgress } from '../animation/commandScroll'
@@ -329,6 +330,8 @@ function Atmosphere({ reduced, pointer, particlesEnabled }: { reduced: boolean; 
   })
   return <>
     <fog attach="fog" args={['#05070A', 7, 18]} />
+    <NightSkyline />
+    <RainSystem3D reduced={reduced} />
     <StageSurroundings halo={halo} reduced={reduced} pointer={pointer} />
     {particlesEnabled && <points ref={particles} geometry={geometry}>
       <pointsMaterial size={0.018} vertexColors transparent opacity={0.45} depthWrite={false} />
@@ -384,6 +387,7 @@ function Pedestal({ rings, dayCount, onWedge, onHover, reduced, reaction, scroll
     {[0.68, 2.15, 2.26].map(r => <mesh key={r}>
       <ringGeometry args={[r, r + 0.012, 128]} /><meshBasicMaterial color="#4ECDC4" transparent opacity={0.42} side={THREE.DoubleSide} />
     </mesh>)}
+    <DaisRainRipples reduced={reduced} />
     {rings.map((ring, j) => {
       const radius = 0.8 + j * (1.25 / Math.max(1, rings.length - 1))
       return <HabitBand key={ring.id} name={ring.name} days={ring.days} index={j} radius={radius} width={width}

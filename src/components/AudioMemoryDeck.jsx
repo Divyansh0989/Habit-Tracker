@@ -43,7 +43,7 @@ export function AudioMemoryDeck({ nodes, hovered }) {
   }, [])
   const select = (next, autoplay = false) => {
     const n = (next + musicTracks.length) % musicTracks.length
-    window.dispatchEvent(new Event('chronos:memory-select'))
+    window.dispatchEvent(new CustomEvent('chronos:memory-select', { detail: n }))
     if (n === index) {
       if (autoplay && ready) audio.current?.play().catch(() => setPlaying(false))
       return
