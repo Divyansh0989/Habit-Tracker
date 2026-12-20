@@ -19,6 +19,10 @@ const HERO_HEIGHT = 4.65
 const DAIS_TOP_Y = -1.62
 const MATRIX_SCALE = 0.7
 const FOREARM_FORWARD = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.07)
+const LEFT_FOREARM_TWIST = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.28)
+const RIGHT_FOREARM_TWIST = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -0.28)
+const LEFT_HAND_NEUTRAL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.16)
+const RIGHT_HAND_NEUTRAL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -0.16)
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type Props = {
   rings: HabitRing[]
@@ -42,6 +46,9 @@ type CharacterRig = {
   rightArm?: THREE.Bone
   leftForearm?: THREE.Bone
   rightForearm?: THREE.Bone
+  leftHand?: THREE.Bone
+  rightHand?: THREE.Bone
+  fingerBones: THREE.Bone[]
   head?: THREE.Bone
   neck?: THREE.Bone
   chest?: THREE.Bone
@@ -59,6 +66,9 @@ function resolveRig(scene: THREE.Object3D): CharacterRig | null {
     rightArm: find(/^mixamorig:?rightarm_033$/i),
     leftForearm: find(/^mixamorig:?leftforearm_010$/i),
     rightForearm: find(/^mixamorig:?rightforearm_034$/i),
+    leftHand: find(/^mixamorig:?lefthand_011$/i),
+    rightHand: find(/^mixamorig:?righthand_035$/i),
+    fingerBones: bones.filter(bone => /^mixamorig:?(?:left|right)(?:index|middle|ring|pinky)[123]_/i.test(bone.name)),
     head: find(/^mixamorig:?head_06$/i) ?? find(/head/i),
     neck: find(/^mixamorig:?neck_05$/i) ?? find(/neck/i),
     chest: find(/^mixamorig:?spine2_04$/i) ?? find(/spine2|chest/i),
@@ -71,10 +81,15 @@ type ArmPose = {
   right: THREE.Bone
   leftForearm?: THREE.Bone
   rightForearm?: THREE.Bone
+  leftHand: THREE.Bone
+  rightHand: THREE.Bone
   leftRest: THREE.Quaternion
   rightRest: THREE.Quaternion
   leftForearmRest?: THREE.Quaternion
   rightForearmRest?: THREE.Quaternion
+  leftHandRest: THREE.Quaternion
+  rightHandRest: THREE.Quaternion
+  fingers: Array<{ bone: THREE.Bone; rest: THREE.Quaternion; curl: THREE.Quaternion }>
   origin: THREE.Vector3
   endpoint: THREE.Vector3
   direction: THREE.Vector3
@@ -179,12 +194,20 @@ function Model({ reduced, focusRunning, pointer, onSelect, scrollCurrent, hovere
   useEffect(() => {
     const rig = normalized.rig
     if (!rig?.skin || !rig.leftArm || !rig.rightArm) return
-    const { skin, leftArm, rightArm, leftForearm, rightForearm } = rig
-    for (const bone of [leftArm, rightArm, leftForearm, rightForearm]) if (bone) bone.matrixAutoUpdate = true
+    const { skin, leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand, fingerBones } = rig
+    if (!leftHand || !rightHand) return
+    for (const bone of [leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand, ...fingerBones]) if (bone) bone.matrixAutoUpdate = true
     armPoseRef.current = {
-      skin, left: leftArm, right: rightArm, leftForearm, rightForearm,
+      skin, left: leftArm, right: rightArm, leftForearm, rightForearm, leftHand, rightHand,
       leftRest: leftArm.quaternion.clone(), rightRest: rightArm.quaternion.clone(),
       leftForearmRest: leftForearm?.quaternion.clone(), rightForearmRest: rightForearm?.quaternion.clone(),
+      leftHandRest: leftHand.quaternion.clone(), rightHandRest: rightHand.quaternion.clone(),
+      fingers: fingerBones.map(bone => {
+        const segment = Number(bone.name.match(/([123])_\d+$/)?.[1] ?? 1)
+        const isLeft = /left/i.test(bone.name)
+        const angle = (segment === 1 ? 0.22 : segment === 2 ? 0.15 : 0.1) * (isLeft ? 1 : -1)
+        return { bone, rest: bone.quaternion.clone(), curl: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), angle) }
+      }),
       origin: new THREE.Vector3(), endpoint: new THREE.Vector3(), direction: new THREE.Vector3(), targetDirection: new THREE.Vector3(),
       worldQ: new THREE.Quaternion(), parentQ: new THREE.Quaternion(), deltaQ: new THREE.Quaternion(), targetQ: new THREE.Quaternion(),
     }
@@ -237,6 +260,9 @@ function Model({ reduced, focusRunning, pointer, onSelect, scrollCurrent, hovere
       if (armPose.rightForearm && armPose.rightForearmRest) {
         armPose.rightForearm.quaternion.copy(armPose.rightForearmRest)
       }
+      armPose.leftHand.quaternion.copy(armPose.leftHandRest)
+      armPose.rightHand.quaternion.copy(armPose.rightHandRest)
+      for (const finger of armPose.fingers) finger.bone.quaternion.copy(finger.rest)
       normalized.obj.updateMatrixWorld(true)
       const leftSide = armPose.leftForearm
         ? (armPose.leftForearm.getWorldPosition(armPose.endpoint).sub(armPose.left.getWorldPosition(armPose.origin)).x < 0 ? -1 : 1)
@@ -244,18 +270,23 @@ function Model({ reduced, focusRunning, pointer, onSelect, scrollCurrent, hovere
       const rightSide = armPose.rightForearm
         ? (armPose.rightForearm.getWorldPosition(armPose.endpoint).sub(armPose.right.getWorldPosition(armPose.origin)).x < 0 ? -1 : 1)
         : 1
-      const outward = Math.sin(THREE.MathUtils.degToRad(10))
-      const down = -Math.cos(THREE.MathUtils.degToRad(10))
+      const outward = Math.sin(THREE.MathUtils.degToRad(14))
+      const down = -Math.cos(THREE.MathUtils.degToRad(14))
       if (armPose.leftForearm) aimBone(armPose.left, armPose.leftForearm, leftSide * outward, down, armPose)
       if (armPose.rightForearm) aimBone(armPose.right, armPose.rightForearm, rightSide * outward, down, armPose)
       if (armPose.leftForearm && armPose.leftForearmRest) {
-        armPose.leftForearm.quaternion.copy(armPose.leftForearmRest).multiply(FOREARM_FORWARD)
+        armPose.leftForearm.quaternion.copy(armPose.leftForearmRest).multiply(FOREARM_FORWARD).multiply(LEFT_FOREARM_TWIST)
         armPose.leftForearm.updateMatrixWorld(true)
       }
       if (armPose.rightForearm && armPose.rightForearmRest) {
-        armPose.rightForearm.quaternion.copy(armPose.rightForearmRest).multiply(FOREARM_FORWARD)
+        armPose.rightForearm.quaternion.copy(armPose.rightForearmRest).multiply(FOREARM_FORWARD).multiply(RIGHT_FOREARM_TWIST)
         armPose.rightForearm.updateMatrixWorld(true)
       }
+      armPose.leftHand.quaternion.copy(armPose.leftHandRest).multiply(LEFT_HAND_NEUTRAL)
+      armPose.rightHand.quaternion.copy(armPose.rightHandRest).multiply(RIGHT_HAND_NEUTRAL)
+      for (const finger of armPose.fingers) finger.bone.quaternion.copy(finger.rest).multiply(finger.curl)
+      armPose.leftHand.updateMatrixWorld(true)
+      armPose.rightHand.updateMatrixWorld(true)
       armPose.skin.skeleton.update()
     }
   })
