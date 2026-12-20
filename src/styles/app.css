@@ -588,3 +588,30 @@ h1,.module-wordmark,.deck-scene .spiderman-stage:before{
 @media(min-width:768px){
   .deck-scene .spiderman-stage>.stage-canvas-wrap:first-child{translate:0 -28px}
 }
+
+/* Keep the HUD inexpensive over the WebGL stage. */
+.telemetry-chip,.deck-dock,.deck-scene .speech-hud{
+  backdrop-filter:none;background-color:rgba(9,12,17,.82)
+}
+.deck-scene .stage-canvas-wrap,.deck-scene .spiderman-stage{filter:none}
+.deck-scene .stage-caption.is-inspecting{
+  display:block;position:absolute;left:50%;bottom:76px;transform:translateX(-50%);
+  z-index:4;pointer-events:none;white-space:nowrap;max-width:95%;overflow:hidden;text-overflow:ellipsis;
+  padding:8px 14px;background:#101b22;border:1px solid rgba(78,205,196,.45);
+  color:#c8f3ef;font:500 11px var(--font-mono);border-radius:20px
+}
+.deck-tethers path{transition:stroke .16s,stroke-width .16s}
+.deck-hero:has(.chip-focus:hover) .tether-0,.deck-hero:has(.chip-focus:focus-within) .tether-0,
+.deck-hero:has(.chip-timer:hover) .tether-1,.deck-hero:has(.chip-timer:focus-within) .tether-1,
+.deck-hero:has(.chip-wellness:hover) .tether-2,.deck-hero:has(.chip-wellness:focus-within) .tether-2,
+.deck-hero:has(.chip-reading:hover) .tether-3,.deck-hero:has(.chip-reading:focus-within) .tether-3,
+.deck-hero:has(.chip-schedule:hover) .tether-4,.deck-hero:has(.chip-schedule:focus-within) .tether-4{
+  stroke:var(--cyan);stroke-width:1.6
+}
+.deck-hero:has(.chip-timer:hover) .tether-1,.deck-hero:has(.chip-schedule:hover) .tether-4{stroke:var(--amber)}
+@media(max-width:767px){
+  .deck-scene .stage-caption.is-inspecting{bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .deck-tethers path{transition:none}
+}

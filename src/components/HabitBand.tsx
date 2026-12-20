@@ -9,15 +9,17 @@ type Props = {
   radius: number
   width: number
   dayCount: number
+  month: string
   onHover: (label: string) => void
   onWedge: (day: number) => void
 }
 
 // Each band uses one draw call and retains per-day raycast instance IDs.
-export const HabitBand = memo(function HabitBand({ name, days, index, radius, width, dayCount, onHover, onWedge }: Props) {
+export const HabitBand = memo(function HabitBand({ name, days, index, radius, width, dayCount, month, onHover, onWedge }: Props) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const hovered = useRef(-1)
   const invalidate = useThree(s => s.invalidate)
+  const canvas = useThree(s => s.gl.domElement)
   const resources = useMemo(() => ({
     geometry: new THREE.RingGeometry(radius, radius + width, 6, 1, Math.PI / 2 - Math.PI * 2 / dayCount + 0.012, Math.PI * 2 / dayCount - 0.024),
     matrix: new THREE.Matrix4(),
@@ -47,11 +49,24 @@ export const HabitBand = memo(function HabitBand({ name, days, index, radius, wi
   const highlight = (next: number) => {
     const target = mesh.current
     if (!target || next === hovered.current) return
-    if (hovered.current >= 0) target.setColorAt(hovered.current, colorFor(hovered.current + 1))
+    const setHeight = (i: number, height: number) => {
+      resources.matrix.makeRotationZ(-i * Math.PI * 2 / dayCount)
+      resources.matrix.setPosition(0, 0, height)
+      target.setMatrixAt(i, resources.matrix)
+    }
+    if (hovered.current >= 0) {
+      target.setColorAt(hovered.current, colorFor(hovered.current + 1))
+      setHeight(hovered.current, 0)
+    }
     hovered.current = next
-    if (next >= 0) target.setColorAt(next, resources.colors.hover)
+    if (next >= 0) {
+      target.setColorAt(next, resources.colors.hover)
+      setHeight(next, 0.035)
+    }
+    target.instanceMatrix.needsUpdate = true
+    canvas.style.cursor = next >= 0 ? 'pointer' : ''
     if (target.instanceColor) target.instanceColor.needsUpdate = true
-    onHover(next < 0 ? '' : name + ' · Day ' + (next + 1) + ' · ' + (days[next + 1] || 'Empty'))
+    onHover(next < 0 ? '' : name + ' · ' + month + '-' + String(next + 1).padStart(2, '0') + ' · ' + (days[next + 1] || 'Pending'))
     invalidate()
   }
   const pick = (e: ThreeEvent<PointerEvent>) => {

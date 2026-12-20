@@ -87,9 +87,37 @@ export function Command({data,update,route,go}) {
   const totalFocus=focus.reduce((n,f)=>n+f.minutes,0)
   const shiftMonth=n=>{const [y,m]=month.split('-').map(Number);setMonth(dateKey(new Date(y,m-1+n,1)).slice(0,7));setEdit(null);setInspector(null)}
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
+  const toggleWedge=React.useCallback((id,day)=>{
+    const key=month+'-'+String(day).padStart(2,'0')+'_'+id
+    update(d=>{
+      const previous=d.edits[key]
+      d.edits[key]={...previous,status:previous?.status==='Completed'?'':'Completed'}
+    })
+  },[month,update])
+  const toggleTimer=React.useRef(clock.toggle)
+  toggleTimer.current=clock.toggle
+  useEffect(()=>{
+    const handle=e=>{
+      if(e.defaultPrevented||e.repeat||e.ctrlKey||e.metaKey||e.altKey||
+        e.target.closest?.('input,textarea,select,button,a,[contenteditable],dialog[open]')||document.querySelector('dialog[open]'))return
+      if(e.code==='Space'){e.preventDefault();toggleTimer.current()}
+      if(e.key.toLowerCase()==='h'){
+        e.preventDefault()
+        if(window.scrollY>window.innerHeight*0.5)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+        else scrollToDeck('habits-rankings')
+      }
+    }
+    window.addEventListener('keydown',handle)
+    return()=>window.removeEventListener('keydown',handle)
+  },[])
+  const focusChip=(target)=>{
+    const chip=target?.closest?.('.telemetry-chip')
+    const side=chip?.classList.contains('left')?-0.18:chip?.classList.contains('right')?0.18:0
+    window.dispatchEvent(new CustomEvent('chronos:chip-focus',{detail:side}))
+  }
   return <div className="spatial-deck" ref={deck}>
     <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
-    <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={openHabit} route={route} go={go}/>
+    <HeroStage rings={rings} dayCount={daysInMonth(month)} month={month} focusRunning={focusRunning} quotes={quotes} completion={completion} onWedge={toggleWedge} route={route} go={go}/>
     <div className="stage-calibration" aria-hidden="true">
       {['left','right'].map(side=><div className={'calibration-rail '+side} key={side}>
         {[0,25,50,75,100].map(n=><span key={n}>{String(n).padStart(2,'0')}</span>)}
@@ -99,10 +127,11 @@ export function Command({data,update,route,go}) {
       <div className="stage-status stage-status-sync"><i/> LIVE SYNC · LOCAL</div>
     </div>
     <svg className="deck-tethers" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M155 125 H235 L400 200 M155 285 H245 L390 290 M155 440 H250 L405 385 M845 145 H765 L600 215 M845 420 H760 L610 380"/>
+      {['M155 125 H235 L400 200','M155 285 H245 L390 290','M155 440 H250 L405 385','M845 145 H765 L600 215','M845 420 H760 L610 380'].map((d,i)=><path key={d} className={'tether-'+i} d={d}/>)}
       {[[400,200],[390,290],[405,385],[600,215],[610,380]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r="2.5"/>)}
     </svg>
-    <div className="deck-chips">
+    <div className="deck-chips" onPointerOver={e=>focusChip(e.target)} onPointerLeave={()=>focusChip(null)}
+      onFocus={e=>focusChip(e.target)} onBlur={e=>focusChip(e.relatedTarget)}>
       <Chip id="focus" detail={totalFocus+' MIN'} open={setInspector} side="left" active={totalFocus>0}><Spark values={focus.map(f=>f.minutes)}/><small>7 DAY TOTAL</small></Chip>
       <div className={'telemetry-chip chip-timer left'+(clock.running?' is-live':'')}><button className="chip-main" onClick={()=>setInspector('timer')} aria-haspopup="dialog"><small>{labels.timer}</small><strong>{timeLabel(clock.left)}</strong></button><button className="chip-timer-toggle" onClick={clock.toggle}>{clock.running?'Pause':'Start'}</button></div>
       <Chip id="wellness" detail={wellnessCount+'/4 logged'} open={setInspector} side="left" active={wellnessCount>0}><span className="well-dots">{['Sleep','Nutrition','Energy','Activity'].map(k=><i key={k} className={data.wellness?.[today]?.[k]!=null?'lit':''}/>)}</span></Chip>

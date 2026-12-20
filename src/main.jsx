@@ -31,6 +31,18 @@ function App(){
     if(document.startViewTransition&&data.settings.animations&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(change)
     else change()
   }
+  const navigateRef=React.useRef(go)
+  navigateRef.current=go
+  useEffect(()=>{
+    const shortcut=e=>{
+      if(e.defaultPrevented||e.repeat||e.ctrlKey||e.metaKey||e.altKey||
+        e.target.closest?.('input,textarea,select,[contenteditable]'))return
+      const i=Number(e.key)-1
+      if(/^[1-5]$/.test(e.key)){e.preventDefault();navigateRef.current(modules[i][0])}
+    }
+    window.addEventListener('keydown',shortcut)
+    return()=>window.removeEventListener('keydown',shortcut)
+  },[])
   const index=Math.max(0,modules.findIndex(m=>m[0]===route))
   const Screen=[Command,Reading,Diary,Vault,Settings][index]
   return <div className={'app '+data.settings.theme.toLowerCase().replace(' ','-')+(data.settings.compact?' compact':'')+(data.settings.animations?'':' still')} style={{'--grid-opacity':data.settings.grid/100,'--gain':data.settings.glow/100}}>
