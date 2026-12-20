@@ -3,7 +3,7 @@
  position:fixed;inset:0;width:100%;height:100dvh;z-index:0;opacity:1;pointer-events:none
 }
 .spatial-deck > .deck-scene .spiderman-stage{position:absolute;inset:0;width:100%;height:100%}
-.spatial-deck > .deck-scene .spiderman-stage{background:radial-gradient(ellipse 28% 43% at 48% 43%,rgba(13,34,56,.48),transparent 100%),radial-gradient(ellipse 18% 31% at 37% 43%,rgba(122,29,48,.15),transparent 100%),radial-gradient(ellipse 20% 34% at 64% 44%,rgba(0,113,158,.18),transparent 100%),#030507}
+.spatial-deck > .deck-scene .spiderman-stage{background:radial-gradient(circle at 50% 42%,rgba(0,180,255,.16),rgba(255,30,60,.08) 38%,transparent 65%),radial-gradient(ellipse 28% 43% at 48% 43%,rgba(13,34,56,.48),transparent 100%),radial-gradient(ellipse 18% 31% at 37% 43%,rgba(122,29,48,.15),transparent 100%),radial-gradient(ellipse 20% 34% at 64% 44%,rgba(0,113,158,.18),transparent 100%),#030507}
 .spatial-deck > .deck-scene .stage-canvas-wrap{opacity:1;visibility:visible;pointer-events:auto}
 .stage-corner-filaments{position:absolute;inset:0;width:100%;height:100%;z-index:2;opacity:.1;pointer-events:none}
 .stage-targeting{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none}
@@ -60,6 +60,7 @@
 .music-web-links{position:absolute;inset:0;width:100%;height:100%;z-index:0;overflow:visible;pointer-events:none}
 .music-web-links path{fill:none;stroke:rgba(126,205,211,.34);stroke-width:1.15;stroke-dasharray:3 8;vector-effect:non-scaling-stroke}
 .music-web-links path:nth-child(even){stroke:rgba(221,164,89,.28)}
+.music-web-links .music-link-selected{stroke:rgba(78,205,196,.88);stroke-width:1.65;stroke-dasharray:7 9;filter:drop-shadow(0 0 3px rgba(78,205,196,.55))}
 .music-web-links .music-link-active{stroke:#4ecdc4;stroke-width:1.8;stroke-dasharray:10 13;animation:music-link-flow 1.35s linear infinite}
 .music-web-links .music-link-pulse{fill:#d8ffff;stroke:#4ecdc4;stroke-width:2;vector-effect:non-scaling-stroke}
 @keyframes music-link-flow{to{stroke-dashoffset:-46}}
@@ -82,6 +83,8 @@
 .music-orbit-card:hover:after,.music-orbit-card:focus-visible:after{animation:card-sheen .85s ease-out}
 .music-orbit-card[aria-pressed=true]{box-shadow:0 0 0 1px rgba(78,205,196,.24),0 0 24px rgba(78,205,196,.14),inset 0 1px rgba(255,255,255,.16)}
 .music-orbit-card[aria-pressed=true]:nth-child(2),.music-orbit-card[aria-pressed=true]:nth-child(5){border-color:rgba(229,169,60,.85);box-shadow:0 0 0 1px rgba(229,169,60,.2),0 0 24px rgba(229,169,60,.13),inset 0 1px rgba(255,255,255,.16)}
+.music-orbit-card--active{border-color:rgba(78,205,196,.9);animation:music-card-pulse 1.8s ease-in-out infinite}
+@keyframes music-card-pulse{0%,100%{box-shadow:0 0 0 1px rgba(78,205,196,.2),0 0 14px rgba(78,205,196,.12),inset 0 1px rgba(255,255,255,.12)}50%{border-color:rgba(118,255,244,.98);box-shadow:0 0 0 1px rgba(78,205,196,.48),0 0 28px rgba(78,205,196,.3),inset 0 1px rgba(255,255,255,.2)}}
 .music-orbit-card small{font:500 10px var(--font-mono);color:#9fb0c4}
 .music-orbit-card strong{font:600 15px var(--font-ui)}
 .shard-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px;color:#93a6b7;font:9px var(--font-mono);letter-spacing:.06em}
@@ -93,6 +96,9 @@
 .shard-progress i{display:block;height:100%;background:linear-gradient(90deg,#4ecdc4,#e5a93c);transition:width .2s linear}
 @keyframes card-sheen{0%{transform:rotate(18deg) translateX(-160%)}100%{transform:rotate(18deg) translateX(720%)}}
 .music-orbit-card .shard-wave.playing{opacity:1;animation:equalize .8s ease-in-out infinite alternate}
+.music-orbit-card .shard-wave.active:not(.playing){opacity:.9}
+.music-orbit-card .shard-wave.active:not(.playing) i{animation:equalize-soft 1.15s ease-in-out infinite alternate}
+@keyframes equalize-soft{0%{transform:scaleY(.45);opacity:.55}100%{transform:scaleY(1.25);opacity:1}}
 .music-orbit-overlay .audio-pill{
  top:auto;left:50%;bottom:12px;transform:translateX(-50%);width:min(590px,90%);
  padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:18px
@@ -114,7 +120,7 @@
   inset:42px 0 auto!important;width:100%!important;height:calc(53% - 42px)!important;translate:none!important
  }
 }
-@media(prefers-reduced-motion:reduce){.music-orbit-card .shard-wave.playing,.music-web-links .music-link-active{animation:none}}
+@media(prefers-reduced-motion:reduce){.music-orbit-card .shard-wave.playing,.music-orbit-card--active,.music-orbit-card .shard-wave.active:not(.playing) i,.music-web-links .music-link-active{animation:none}}
 @media(prefers-reduced-motion:reduce){.music-orbit-card,.music-orbit-card:after,.shard-progress i{transition:none}.music-orbit-card:hover:after,.music-orbit-card:focus-visible:after{animation:none}.music-web-links .music-link-pulse{display:none}}
 @media(prefers-reduced-motion:reduce){.stage-target-reticle .target-ring:after{animation:none}.web-shot-active .web-shot-svg path{animation:none;opacity:.8}}
 .spatial-deck .deck-sticky{background:transparent;pointer-events:none;isolation:auto}

@@ -71,14 +71,14 @@ export function AudioMemoryDeck({ nodes, hovered }) {
   }
   return <div ref={root} className="music-orbit-overlay" aria-label="Music and memories" aria-hidden="true" inert style={{ opacity:0, visibility:'hidden', pointerEvents:'none' }}>
     <svg className="music-web-links" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
-      {connectorPaths.map((path, i) => <path key={path} d={path} className={index===i&&playing?'music-link-active':''} />)}
+      {connectorPaths.map((path, i) => <path key={path} d={path} className={index===i?(playing?'music-link-active':'music-link-selected'):''} />)}
       {playing && <circle r="3" className="music-link-pulse"><animateMotion dur="1.45s" repeatCount="indefinite" path={connectorPaths[index]} /></circle>}
     </svg>
     <div className="music-orbit-cards">
-      {musicTracks.map((t,i)=><button key={t.id} ref={el=>{nodes.current[i]=el}} className="music-orbit-card"
+      {musicTracks.map((t,i)=><button key={t.id} ref={el=>{nodes.current[i]=el}} className={'music-orbit-card'+(i===index?' music-orbit-card--active':'')+(i===index&&playing?' music-orbit-card--playing':'')}
         aria-pressed={i===index} onPointerEnter={()=>{hovered.current=true}} onPointerLeave={()=>{hovered.current=false}}
         onFocus={()=>{hovered.current=true}} onBlur={()=>{hovered.current=false}} onClick={()=>select(i,true)}>
-        <span className="shard-index">{String(i+1).padStart(2,'0')} <span className={'shard-wave'+(i===index&&playing?' playing':'')} aria-hidden="true"><i/><i/><i/><i/></span></span>
+        <span className="shard-index">{String(i+1).padStart(2,'0')} <span className={'shard-wave'+(i===index?' active':'')+(i===index&&playing?' playing':'')} aria-hidden="true"><i/><i/><i/><i/></span></span>
         <strong>{t.title}</strong><small>{t.subtitle}</small>
         <span className="shard-meta"><b>{moods[i]}</b><em>{i===index&&duration>0?time(duration):t.duration>0?time(t.duration):'--:--'}</em></span>
         <span className="shard-play-badge">{i===index&&playing?'◉ LIVE':'▶ PLAY'}</span>

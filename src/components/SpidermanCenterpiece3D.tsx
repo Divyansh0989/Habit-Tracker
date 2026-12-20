@@ -47,8 +47,8 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen }: {
   const gl = useThree(s => s.gl)
   const group = useRef<THREE.Group>(null)
   const anchor = useRef<THREE.Group>(null)
-  const eyeGlint = useRef<THREE.Group>(null)
-  const eyeMaterials = useRef<(THREE.MeshBasicMaterial | null)[]>([])
+  const headRef = useRef<THREE.Object3D | null>(null)
+  const headRest = useRef(new THREE.Euler())
   const normalized = useMemo(() => {
     const obj = clone(gltf.scene)
     const lifted = new Map<THREE.Material, THREE.Material>()
@@ -95,8 +95,6 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen }: {
     const center = sourceBox.getCenter(new THREE.Vector3())
     const scale = sourceSize.y > 0 ? HERO_HEIGHT / sourceSize.y : 1
     return { obj, scale, offset: [-center.x, -sourceBox.min.y, -center.z] as [number, number, number],
-      eyeLeft: new THREE.Vector3(-sourceSize.x * 0.09 * scale, sourceSize.y * 0.91 * scale, sourceSize.z * 0.51 * scale),
-      eyeRight: new THREE.Vector3(sourceSize.x * 0.09 * scale, sourceSize.y * 0.91 * scale, sourceSize.z * 0.51 * scale),
       leftWristLocal: new THREE.Vector3(), rightWristLocal: new THREE.Vector3(),
       leftWristWorld: new THREE.Vector3(), rightWristWorld: new THREE.Vector3() }
   }, [gltf.scene, gl])
@@ -106,6 +104,8 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen }: {
   useEffect(() => {
     const wrapper = group.current
     const modelWrapper = wrapper?.children[0]
+    headRef.current = normalized.obj.getObjectByName('SpideyHead') ?? null
+    if (headRef.current) headRest.current.copy(headRef.current.rotation)
     if (!wrapper || !modelWrapper) return
     wrapper.updateWorldMatrix(true, true)
     const box = new THREE.Box3().setFromObject(modelWrapper)
@@ -129,13 +129,13 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen }: {
     group.current.rotation.set(0, MODEL_Y_ROTATION, 0)
     const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.0018
     group.current.scale.setScalar(1 + breath)
-    if (eyeGlint.current) {
-      eyeGlint.current.position.x = THREE.MathUtils.damp(eyeGlint.current.position.x, reduced ? 0 : pointer.current.x * 0.045, 8, delta)
-      eyeGlint.current.position.y = THREE.MathUtils.damp(eyeGlint.current.position.y, reduced ? 0 : -pointer.current.y * 0.025, 8, delta)
-      eyeGlint.current.rotation.z = reduced ? 0 : pointer.current.x * 0.035
+    if (headRef.current) {
+      const lookX = reduced ? 0 : THREE.MathUtils.clamp(pointer.current.x, -1, 1) * 0.45
+      const lookY = reduced ? 0 : -THREE.MathUtils.clamp(pointer.current.y, -1, 1) * 0.22
+      headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, headRest.current.y + lookX, reduced ? 1 : 0.08)
+      headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, headRest.current.x + lookY, reduced ? 1 : 0.08)
+      headRef.current.rotation.z = headRest.current.z
     }
-    const glintOpacity = reduced ? 0.18 : 0.2 + Math.abs(pointer.current.x) * 0.22 + Math.abs(pointer.current.y) * 0.08
-    eyeMaterials.current.forEach(material => { if (material) material.opacity = glintOpacity })
     normalized.leftWristWorld.copy(normalized.leftWristLocal)
     normalized.rightWristWorld.copy(normalized.rightWristLocal)
     group.current.localToWorld(normalized.leftWristWorld).project(camera)
@@ -148,12 +148,6 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen }: {
   })
   return <group ref={anchor} position={[0, -1.5, 0]}><group ref={group}>
     <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
-    <group ref={eyeGlint}>
-      {[normalized.eyeLeft, normalized.eyeRight].map((position, i) => <mesh key={i} position={position} rotation={[0, 0, i ? 0.18 : -0.18]}>
-        <planeGeometry args={[0.11, 0.025]} />
-        <meshBasicMaterial ref={material => { eyeMaterials.current[i] = material }} color="#D8FFFF" transparent opacity={0.2} blending={THREE.AdditiveBlending} depthWrite={false} depthTest={false} />
-      </mesh>)}
-    </group>
     <mesh position={[0, HERO_HEIGHT / 2, 0]}
       onPointerOver={e => { e.stopPropagation(); hovered.current = true; gl.domElement.style.cursor = 'pointer' }}
       onPointerOut={() => { hovered.current = false; gl.domElement.style.cursor = '' }}
@@ -176,7 +170,7 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
       rim.current.intensity = THREE.MathUtils.lerp(rim.current.intensity, (hovered.current ? 6.8 : 6) + Math.max(0, 1 - (performance.now() - reaction.current) / 850) * 2, blend)
     }
     if (bounce.current) {
-      bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 1.8 : 1.2, blend)
+      bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 3.4 : 3.0, blend)
       bounce.current.color.lerp(focusRunning ? colors.amber : colors.cyan, blend)
     }
     if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(ambient.current.intensity, focusRunning ? 1.15 : 1.25, blend)
@@ -184,16 +178,14 @@ function Lights({ focusRunning, reduced, hovered, reaction }: { focusRunning: bo
   return <>
     <ambientLight color="#EAF2FF" intensity={0.55} />
     <hemisphereLight ref={ambient} color="#E6F3FF" groundColor="#2B394B" intensity={1.25} />
-    <directionalLight color="#EDF6FF" intensity={2.2} position={[-1.8, 4.4, 5.8]} />
-    <directionalLight color="#FF2A4B" intensity={2.6} position={[-3.2, 2.8, -2.8]} />
-    <directionalLight color="#00D8FF" intensity={2.6} position={[3.2, 2.8, -2.8]} />
+    <directionalLight color="#EDF6FF" intensity={3.0} position={[-1.8, 4.4, 5.8]} />
+    <directionalLight color="#FF2244" intensity={4.5} position={[-3.2, 2.8, -2.8]} />
+    <directionalLight color="#00E5FF" intensity={4.5} position={[3.2, 2.8, -2.8]} />
     <pointLight color="#C9F5F2" intensity={3.8} distance={9} position={[-3.8, 1.2, 2.8]} />
     <pointLight color="#FFE4B5" intensity={3.8} distance={9} position={[3.8, 1.2, 2.8]} />
     <pointLight ref={rim} color="#4ECDC4" intensity={5.2} position={[-3.2, 3, -3]} />
     <pointLight color="#E5A93C" intensity={4.2} position={[3.2, 2.4, -2.6]} />
-    <pointLight color="#4B83D1" intensity={2.35} distance={8} position={[-2.2, 2.1, -1.6]} />
-    <pointLight color="#B94153" intensity={2.2} distance={8} position={[2.2, 2.0, -1.8]} />
-    <pointLight ref={bounce} color="#4ECDC4" intensity={1.5} distance={4} position={[0, -1.15, 0.4]} />
+    <pointLight ref={bounce} color="#4ECDC4" intensity={3.0} distance={5} position={[0, -1.15, 0.4]} />
   </>
 }
 
