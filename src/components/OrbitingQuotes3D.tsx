@@ -58,11 +58,8 @@ export function OrbitingQuotes3D({ reduced, scroll }: {
   const orbit = useRef<THREE.Group>(null)
   const labels = useRef<(QuoteLabel | null)[]>([])
   const worldPosition = useMemo(() => new THREE.Vector3(), [])
+  const cameraWorld = useMemo(() => new THREE.Vector3(), [])
   const center = useMemo(() => new THREE.Vector3(0, 1.15, 0), [])
-  const centerNdc = useMemo(() => new THREE.Vector3(), [])
-  const quoteNdc = useMemo(() => new THREE.Vector3(), [])
-  const widthNdc = useMemo(() => new THREE.Vector3(), [])
-  const screenRight = useMemo(() => new THREE.Vector3(), [])
   const opacityCurrent = useRef(HERO_QUOTES.map(() => 0.72))
   const shell = useMemo(makeShell, [])
   const materials = useMemo(() => HERO_QUOTES.map((_, i) => new THREE.MeshBasicMaterial({
@@ -83,22 +80,19 @@ export function OrbitingQuotes3D({ reduced, scroll }: {
     orbit.current.updateWorldMatrix(true, false)
     orbit.current.getWorldQuaternion(parentWorld)
     cameraLocal.copy(parentWorld).invert().multiply(camera.quaternion)
-    centerNdc.copy(center).project(camera)
-    screenRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize()
+    const cameraIsPositiveZ = camera.getWorldPosition(cameraWorld).z >= center.z
 
     for (let i = 0; i < shell.length; i++) {
       const label = labels.current[i]
       if (!label) continue
       label.getWorldPosition(worldPosition)
-      quoteNdc.copy(worldPosition).project(camera)
-      widthNdc.copy(worldPosition).addScaledVector(screenRight, 0.94).project(camera)
-      const textHalfWidthNdc = Math.abs(widthNdc.x - quoteNdc.x)
-      const inFront = quoteNdc.z < centerNdc.z
-      const inBodyBand = Math.abs(quoteNdc.y - centerNdc.y) < 0.62
-      const horizontalDistanceNdc = Math.abs(quoteNdc.x - centerNdc.x)
-      const clearRadiusNdc = 0.22 + textHalfWidthNdc
+      const inFront = cameraIsPositiveZ
+        ? worldPosition.z > center.z + 0.03
+        : worldPosition.z < center.z - 0.03
+      const inBodyBand = worldPosition.y > -0.55 && worldPosition.y < 3.25
+      const horizontalDistance = Math.abs(worldPosition.x - center.x)
       const bodyFade = inFront && inBodyBand
-        ? THREE.MathUtils.smoothstep(horizontalDistanceNdc, clearRadiusNdc, clearRadiusNdc + 0.09)
+        ? THREE.MathUtils.smoothstep(horizontalDistance, 0.82, 1.95)
         : 1
       const targetOpacity = (inFront ? 1 : 0.62) * bodyFade * stageOpacity
       const blend = reduced ? 1 : 1 - Math.exp(-15 * delta)
@@ -106,6 +100,7 @@ export function OrbitingQuotes3D({ reduced, scroll }: {
       label.quaternion.copy(cameraLocal)
       const material = label.material as THREE.Material & { opacity: number }
       material.opacity = opacityCurrent.current[i]
+      label.visible = opacityCurrent.current[i] > 0.01
       label.scale.setScalar(inFront ? 1 : 0.9)
     }
   })
@@ -114,7 +109,7 @@ export function OrbitingQuotes3D({ reduced, scroll }: {
     {shell.map(({ position, radius }, i) => <Text
       key={HERO_QUOTES[i]}
       ref={node => { labels.current[i] = node as QuoteLabel | null }}
-      position={[position.x * radius, position.y * 2.05, position.z * radius * 0.88]}
+      position={[position.x * radius, THREE.MathUtils.clamp(position.y * 2.05, -1.55, 1.8), position.z * radius * 0.88]}
       fontSize={0.17}
       maxWidth={1.85}
       lineHeight={1.18}
