@@ -16,7 +16,8 @@ import { StageTargeting } from './StageTargeting'
 // The clean static mesh tracks the cursor from its foot-centered wrapper pivot.
 const MODEL_Y_ROTATION = 0
 const MODEL_URL = '/models/spiderman.glb'
-const HERO_HEIGHT = 4.75
+const MODEL_ROTATION_X = 0
+const HERO_HEIGHT = 2.2
 const HEAD_YAW_LIMIT = 0.32
 const HEAD_PITCH_LIMIT = 0.14
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
@@ -49,6 +50,7 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
   const gltf = useGLTF(MODEL_URL)
   const gl = useThree(s => s.gl)
   const group = useRef<THREE.Group>(null)
+  const modelGroup = useRef<THREE.Group>(null)
   const anchor = useRef<THREE.Group>(null)
   const headRef = useRef<THREE.Object3D | null>(null)
   const headOffset = useRef(new THREE.Quaternion())
@@ -94,12 +96,17 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
         }
       }
     })
+    obj.position.set(0, 0, 0)
+    obj.rotation.set(MODEL_ROTATION_X, 0, 0)
     obj.updateMatrixWorld(true)
     const sourceBox = new THREE.Box3().setFromObject(obj)
     const sourceSize = sourceBox.getSize(new THREE.Vector3())
-    const center = sourceBox.getCenter(new THREE.Vector3())
-    const scale = sourceSize.y > 0 ? HERO_HEIGHT / sourceSize.y : 1
-    return { obj, scale, offset: [-center.x, -sourceBox.min.y, -center.z] as [number, number, number],
+    const scale = HERO_HEIGHT / Math.max(sourceSize.y, 0.001)
+    obj.scale.setScalar(scale)
+    obj.updateMatrixWorld(true)
+    const scaledBox = new THREE.Box3().setFromObject(obj)
+    const scaledCenter = scaledBox.getCenter(new THREE.Vector3())
+    return { obj, scale: 1, offset: [-scaledCenter.x, -scaledBox.min.y, -scaledCenter.z] as [number, number, number],
       leftWristLocal: new THREE.Vector3(), rightWristLocal: new THREE.Vector3(),
       leftWristWorld: new THREE.Vector3(), rightWristWorld: new THREE.Vector3() }
   }, [gltf.scene, gl])
@@ -109,7 +116,7 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
   }, [normalized])
   useEffect(() => {
     const wrapper = group.current
-    const modelWrapper = wrapper?.children[0]
+    const modelWrapper = modelGroup.current
     const headBone = normalized.obj.getObjectByName('mixamorig:Head')
       ?? normalized.obj.getObjectByName('mixamorigHead')
       ?? normalized.obj.getObjectByName('Head')
@@ -234,7 +241,7 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
     wristScreen.current.ready = true
   })
   return <group ref={anchor} position={[0, -1.5, 0]}><group ref={group}>
-    <group scale={normalized.scale}><primitive object={normalized.obj} position={normalized.offset} /></group>
+    <group ref={modelGroup} scale={normalized.scale} position={normalized.offset}><primitive object={normalized.obj} /></group>
     <mesh position={[0, HERO_HEIGHT / 2, 0]}
       onPointerOver={e => { e.stopPropagation(); hovered.current = true; gl.domElement.style.cursor = 'pointer' }}
       onPointerOut={() => { hovered.current = false; gl.domElement.style.cursor = '' }}
@@ -325,7 +332,9 @@ function CameraFit({ focusRunning, reduced, scroll, velocity }: {
   const chipFocus = useRef(0)
   const appliedFocus = useRef(0)
   const basePosition = useRef(new THREE.Vector3())
-  const baseTarget = useRef(new THREE.Vector3(0, 0.72, 0))
+  // The stage pedestal is centered at y=-1.5, so this is 1.1 units above
+  // the grounded model origin (the requested chest-height camera target).
+  const baseTarget = useRef(new THREE.Vector3(0, -0.4, 0))
   const positionOffset = useMemo(() => new THREE.Vector3(), [])
   const targetOffset = useMemo(() => new THREE.Vector3(), [])
   const desiredPosition = useMemo(() => new THREE.Vector3(), [])
@@ -342,12 +351,12 @@ function CameraFit({ focusRunning, reduced, scroll, velocity }: {
     return () => window.removeEventListener('chronos:chip-focus', focus)
   }, [invalidate, reduced])
   useEffect(() => {
-    let distance = 5.8
+    let distance = 5.2
     const sample = new THREE.Vector3()
     for (; distance < 20; distance += 0.1) {
       appliedFocus.current = 0
-      camera.position.set(0, 1.45, distance)
-      camera.lookAt(0, 0.72, 0)
+      camera.position.set(0, -0.2, distance)
+      camera.lookAt(0, -0.4, 0)
       camera.updateMatrixWorld()
       let fits = true
       for (let i = 0; i < 32; i++) {
@@ -359,10 +368,10 @@ function CameraFit({ focusRunning, reduced, scroll, velocity }: {
       sample.set(0, -1.5 + HERO_HEIGHT, 0).project(camera)
       if (fits && sample.y < 0.78) break
     }
-    controls.current?.target.set(0, 0.72, 0)
+    controls.current?.target.set(0, -0.4, 0)
     controls.current?.update()
     basePosition.current.copy(camera.position)
-    baseTarget.current.copy(controls.current?.target ?? new THREE.Vector3(0, 0.72, 0))
+    baseTarget.current.copy(controls.current?.target ?? new THREE.Vector3(0, -0.4, 0))
     invalidate()
   }, [camera, size.width, size.height, invalidate])
   useFrame((_, delta) => {
@@ -404,7 +413,7 @@ function CameraFit({ focusRunning, reduced, scroll, velocity }: {
       rigActive.current = false
     }
   })
-  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, 0.72, 0]}
+  return <OrbitControls ref={controls} enableZoom={false} enablePan={false} target={[0, -0.4, 0]}
     maxPolarAngle={Math.PI * 0.56} minPolarAngle={Math.PI * 0.24}
     maxAzimuthAngle={0.6} minAzimuthAngle={-0.6} enableDamping dampingFactor={0.06}
     onStart={() => { orbiting.current = true }} onEnd={() => { orbiting.current = false }} />
@@ -620,7 +629,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
   return <div className="spiderman-stage" ref={stage}>
     <div className="stage-canvas-wrap">
     <StageBoundary fallback={fallback}>
-      <Canvas camera={{ position: [0, 1.45, 5.1], fov: 37 }} dpr={[1.25, 2]} shadows={false}
+      <Canvas camera={{ position: [0, -0.2, 5.2], fov: 37 }} dpr={[1.25, 2]} shadows={false}
         onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.24 }}
         frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
