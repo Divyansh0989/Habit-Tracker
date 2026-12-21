@@ -10,14 +10,15 @@ test('monthly charts count completed records only and update together', () => {
     '2028-02-29_b':{status:'Completed'},
     '2028-03-01_a':{status:'Completed'},
   }
-  const m=getHabitMetrics(habits,edits,'2028-02')
+  const now=new Date(2028,2,1,12)
+  const m=getHabitMetrics(habits,edits,'2028-02',now)
   assert.equal(m.days,29)
   assert.deepEqual([m.goal,m.done,m.left,m.percent],[58,2,56,3])
   assert.equal(m.daily[0].percent,50)
   assert.equal(m.daily[7].percent,0)
   assert.equal(m.weekly[4].percent,50)
   edits['2028-02-08_b'].status='Completed'
-  assert.equal(getHabitMetrics(habits,edits,'2028-02').done,3)
+  assert.equal(getHabitMetrics(habits,edits,'2028-02',now).done,3)
 })
 
 test('empty tracker has finite zero metrics', () => {

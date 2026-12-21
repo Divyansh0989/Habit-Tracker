@@ -84,7 +84,12 @@ export function Command({data,update,route,go}) {
     else if(!inspector&&d.open)d.close()
   },[inspector])
   const [habitForm,setHabitForm]=useState(null),[habitError,setHabitError]=useState(''),[undoSnapshot,setUndoSnapshot]=useState(null),[wellDay,setWellDay]=useState(''),[scheduleText,setScheduleText]=useState(''),[scheduleEdit,setScheduleEdit]=useState(-1),[manual,setManual]=useState(false),[manualMinutes,setManualMinutes]=useState(25)
-  const recordFocus=n=>update(d=>{d.focus.push({date:dateKey(),minutes:n});const h=d.habits.find(h=>h.id==='focus');if(h)d.edits[dateKey()+'_focus']={status:'Completed',note:n+' focus minutes'}})
+  const recordFocus=n=>{
+    const date=dateKey(),focusHabit=data.habits.find(h=>h.id==='focus')
+    const wasCompleted=!!focusHabit&&data.edits[date+'_'+focusHabit.id]?.status==='Completed'
+    update(d=>{d.focus.push({date,minutes:n});if(focusHabit)d.edits[date+'_'+focusHabit.id]={status:'Completed',note:n+' focus minutes'}})
+    if(focusHabit&&!wasCompleted)setCompletion(value=>value+1)
+  }
   const clock=useFocusClock(data.settings.focusMinutes,recordFocus)
   const focusRunning=clock.running
   const [month,setMonth]=useState(dateKey().slice(0,7)),[edit,setEdit]=useState(null),[weekday,setWeekday]=useState((new Date().getDay()+6)%7)
@@ -131,9 +136,10 @@ export function Command({data,update,route,go}) {
   }
   const toggleDay=React.useCallback((id,dateOrDay)=>{
     const date=typeof dateOrDay==='number'?month+'-'+String(dateOrDay).padStart(2,'0'):dateOrDay
+    const wasCompleted=data.edits[date+'_'+id]?.status==='Completed'
     toggleDate(id,date)
-    setCompletion(n=>n+1)
-  },[toggleDate,month])
+    if(!wasCompleted)setCompletion(n=>n+1)
+  },[data.edits,toggleDate,month])
   const toggleTimer=React.useRef(clock.toggle)
   toggleTimer.current=clock.toggle
   useEffect(()=>{

@@ -54,8 +54,7 @@ export function loadData(storage=globalThis.localStorage) {
         category:habit.category||'custom',
         targetDaysPerWeek:Math.min(7,Math.max(1,Number(habit.targetDaysPerWeek)||7)),
         color:habit.color||['#4ecdc4','#e5a93c','#62d39b','#7a9cff','#ff5d73'][index%5],
-        createdAt:habit.createdAt||dateKey(),
-        archived:Boolean(habit.archived)
+        createdAt:habit.createdAt||dateKey()
       }))
       return data
     }

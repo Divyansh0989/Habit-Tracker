@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, useGLTF } from '@react-three/drei'
+import { OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { AudioMemoryDeck } from './AudioMemoryDeck'
@@ -51,7 +51,9 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
   const group = useRef<THREE.Group>(null)
   const anchor = useRef<THREE.Group>(null)
   const headRef = useRef<THREE.Object3D | null>(null)
-  const headRest = useRef(new THREE.Euler())
+  const headOffset = useRef(new THREE.Quaternion())
+  const headTarget = useRef(new THREE.Quaternion())
+  const headEuler = useRef(new THREE.Euler())
   const normalized = useMemo(() => {
     const obj = clone(gltf.scene)
     const lifted = new Map<THREE.Material, THREE.Material>()
@@ -101,14 +103,18 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
       leftWristLocal: new THREE.Vector3(), rightWristLocal: new THREE.Vector3(),
       leftWristWorld: new THREE.Vector3(), rightWristWorld: new THREE.Vector3() }
   }, [gltf.scene, gl])
+  const { actions, mixer } = useAnimations(gltf.animations, normalized.obj)
   useEffect(() => {
     window.dispatchEvent(new Event('chronos:stage-ready'))
   }, [normalized])
   useEffect(() => {
     const wrapper = group.current
     const modelWrapper = wrapper?.children[0]
-    headRef.current = normalized.obj.getObjectByName('SpideyHead') ?? null
-    if (headRef.current) headRest.current.copy(headRef.current.rotation)
+    const headBone = normalized.obj.getObjectByName('mixamorig:Head')
+      ?? normalized.obj.getObjectByName('mixamorigHead')
+      ?? normalized.obj.getObjectByName('Head')
+    headRef.current = headBone ?? normalized.obj.getObjectByName('SpideyHead') ?? null
+    headOffset.current.identity()
     if (!wrapper || !modelWrapper) return
     wrapper.updateWorldMatrix(true, true)
     const box = new THREE.Box3().setFromObject(modelWrapper)
@@ -119,6 +125,82 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
     normalized.leftWristLocal.copy(wrapper.worldToLocal(leftWorld))
     normalized.rightWristLocal.copy(wrapper.worldToLocal(rightWorld))
   }, [normalized])
+  useEffect(() => {
+    const resolveAction = (name: string) => {
+      const normalizedName = name.toLowerCase().replace(/[^a-z0-9]/g, '')
+      const key = Object.keys(actions).find(candidate => candidate.toLowerCase().replace(/[^a-z0-9]/g, '') === normalizedName
+        || candidate.toLowerCase().replace(/[^a-z0-9]/g, '').endsWith(normalizedName))
+      return key ? actions[key] : undefined
+    }
+    const idle = resolveAction('BreathingIdle')
+    const looking = resolveAction('LookingAround')
+    const fighting = resolveAction('FightingIdle')
+    if (!idle) {
+      console.warn('[Spider-Man] BreathingIdle animation is missing; keeping the imported rest pose.')
+      return
+    }
+    let active: THREE.AnimationAction | null = null
+    let oneShot: THREE.AnimationAction | null = null
+    let musicPlaying = false
+    let reactionIndex = 0
+    const reactions = ['Salute', 'Shrugging', 'FightingIdle']
+    const setActive = (action: THREE.AnimationAction, loop: boolean) => {
+      if (active === action) {
+        if (!action.isRunning()) action.reset().play()
+        action.paused = reduced
+        return
+      }
+      action.reset()
+      action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1)
+      action.clampWhenFinished = !loop
+      action.paused = reduced
+      if (active) action.crossFadeFrom(active, 0.35, true)
+      else action.fadeIn(0.35)
+      action.play()
+      active = action
+    }
+    const returnToIdle = () => {
+      oneShot = null
+      const flavor = musicPlaying ? (looking ?? fighting ?? idle) : idle
+      setActive(flavor, true)
+    }
+    const playOnce = (name: string) => {
+      if (reduced) return false
+      const action = resolveAction(name)
+      if (!action) return false
+      oneShot = action
+      setActive(action, false)
+      return true
+    }
+    const onFinished = (event: { action: THREE.AnimationAction }) => {
+      if (event.action === oneShot) returnToIdle()
+    }
+    const onPlayback = (event: Event) => {
+      const detail = (event as CustomEvent<{ playing: boolean; trackIndex: number }>).detail
+      musicPlaying = !!detail?.playing
+      if (!oneShot) setActive(musicPlaying ? (looking ?? fighting ?? idle) : idle, true)
+    }
+    const onReaction = () => {
+      const name = reactions[reactionIndex % reactions.length]
+      reactionIndex++
+      if (!playOnce(name)) returnToIdle()
+    }
+    const onVictory = () => {
+      if (!playOnce('Victory')) returnToIdle()
+    }
+    mixer.addEventListener('finished', onFinished)
+    window.addEventListener('chronos:memory-play-state', onPlayback)
+    window.addEventListener('chronos:hero-pulse', onReaction)
+    window.addEventListener('chronos:habit-completed', onVictory)
+    if (!playOnce('Landing')) returnToIdle()
+    return () => {
+      mixer.removeEventListener('finished', onFinished)
+      window.removeEventListener('chronos:memory-play-state', onPlayback)
+      window.removeEventListener('chronos:hero-pulse', onReaction)
+      window.removeEventListener('chronos:habit-completed', onVictory)
+      mixer.stopAllAction()
+    }
+  }, [actions, mixer, reduced])
   useEffect(() => () => {
     normalized.obj.traverse(node => {
       if (node instanceof THREE.Mesh) {
@@ -136,9 +218,10 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
       const lookX = reduced ? 0 : THREE.MathUtils.clamp(pointer.current.x, -1, 1) * HEAD_YAW_LIMIT
       const lookY = reduced ? 0 : -THREE.MathUtils.clamp(pointer.current.y, -1, 1) * HEAD_PITCH_LIMIT
       const speed = reduced ? 1 : 1 - Math.exp(-14 * delta)
-      headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, headRest.current.y + lookX, speed)
-      headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, headRest.current.x + lookY, speed)
-      headRef.current.rotation.z = headRest.current.z
+      headEuler.current.set(lookY, lookX, 0, 'XYZ')
+      headTarget.current.setFromEuler(headEuler.current)
+      headOffset.current.slerp(headTarget.current, speed)
+      headRef.current.quaternion.multiply(headOffset.current)
     }
     normalized.leftWristWorld.copy(normalized.leftWristLocal)
     normalized.rightWristWorld.copy(normalized.rightWristLocal)
@@ -186,12 +269,14 @@ function Lights({ focusRunning, reduced, hovered, reaction, scroll, beat }: {
     if (crimsonRim.current) {
       crimsonRim.current.position.x = THREE.MathUtils.lerp(crimsonRim.current.position.x, -3.2 + scrollX, blend)
       crimsonRim.current.position.z = THREE.MathUtils.lerp(crimsonRim.current.position.z, -2.8 + scroll.current * 0.45, blend)
-      crimsonRim.current.intensity = 4.5 + Math.max(0, 1 - Math.abs(beat.current - 0.46) / 0.18) * 0.4
+      const pulse = Math.max(0, 1 - (performance.now() - reaction.current) / 850) * 1.2
+      crimsonRim.current.intensity = 4.5 + pulse + Math.max(0, 1 - Math.abs(beat.current - 0.46) / 0.18) * 0.4
     }
     if (cyanRim.current) {
       cyanRim.current.position.x = THREE.MathUtils.lerp(cyanRim.current.position.x, 3.2 - scrollX, blend)
       cyanRim.current.position.z = THREE.MathUtils.lerp(cyanRim.current.position.z, -2.8 + scroll.current * 0.45, blend)
-      cyanRim.current.intensity = 4.5 + Math.max(0, 1 - Math.abs(beat.current - 0.46) / 0.18) * 0.4
+      const pulse = Math.max(0, 1 - (performance.now() - reaction.current) / 850) * 1.2
+      cyanRim.current.intensity = 4.5 + pulse + Math.max(0, 1 - Math.abs(beat.current - 0.46) / 0.18) * 0.4
     }
     if (bounce.current) {
       bounce.current.intensity = THREE.MathUtils.lerp(bounce.current.intensity, focusRunning ? 3.4 : 3.0, blend)
@@ -520,6 +605,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
     if (completion === previousCompletion.current) return
     previousCompletion.current = completion
     reaction.current = performance.now()
+    window.dispatchEvent(new Event('chronos:habit-completed'))
   }, [completion])
   const pulse = () => {
     reaction.current = performance.now()

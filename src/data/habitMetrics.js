@@ -4,15 +4,16 @@ const dateFor = (month, day) => `${month}-${String(day).padStart(2, '0')}`
 const isComplete = (edits, date, id) => edits[`${date}_${id}`]?.status === 'Completed'
 const toDate = key => new Date(`${key}T12:00:00`)
 
-function streakMetrics(habit, edits) {
+function streakMetrics(habit, edits, now) {
   const suffix = `_${habit.id}`
   const dates = Object.entries(edits)
     .filter(([key, value]) => key.endsWith(suffix) && value?.status === 'Completed')
     .map(([key]) => key.slice(0, -suffix.length))
     .sort()
   const set = new Set(dates)
-  const today = dateKey()
-  let cursor = set.has(today) ? toDate(today) : toDate(dateKey(new Date(Date.now() - 86400000)))
+  const today = dateKey(now)
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  let cursor = set.has(today) ? toDate(today) : toDate(dateKey(yesterday))
   let current = 0
   while (set.has(dateKey(cursor))) {
     current++
@@ -33,15 +34,15 @@ function streakMetrics(habit, edits) {
   return { currentStreak: current, bestStreak: best }
 }
 
-export function getHabitMetrics(habits, edits, month) {
+export function getHabitMetrics(habits, edits, month, now = new Date()) {
   const days = daysInMonth(month)
-  const today = dateKey()
+  const today = dateKey(now)
   const currentMonth = today.slice(0, 7)
-  const trackedDays = month < currentMonth ? days : month > currentMonth ? 0 : new Date().getDate()
+  const trackedDays = month < currentMonth ? days : month > currentMonth ? 0 : now.getDate()
   const rows = habits.map(habit => {
     const completed = Array.from({ length: days }, (_, i) => i < trackedDays && isComplete(edits, dateFor(month, i + 1), habit.id))
     const done = completed.slice(0, trackedDays).filter(Boolean).length
-    const { currentStreak, bestStreak } = streakMetrics(habit, edits)
+    const { currentStreak, bestStreak } = streakMetrics(habit, edits, now)
     return { ...habit, completed, done, total: trackedDays, completionPercent: trackedDays ? Math.round(done / trackedDays * 100) : 0,
       currentStreak, bestStreak, todayCompleted: isComplete(edits, today, habit.id) }
   })
