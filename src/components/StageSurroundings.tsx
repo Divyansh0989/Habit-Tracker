@@ -5,10 +5,11 @@ import * as THREE from 'three'
 type Props = {
   halo: THREE.Texture
   reduced: boolean
+  frozen?: boolean
   pointer: React.RefObject<{ x: number; y: number }>
 }
 
-export function StageSurroundings({ halo, reduced, pointer }: Props) {
+export function StageSurroundings({ halo, reduced, frozen = false, pointer }: Props) {
   const reticles = useRef<THREE.Group>(null)
   const leftArc = useRef<THREE.Mesh>(null)
   const rightArc = useRef<THREE.Mesh>(null)
@@ -201,6 +202,7 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
     return () => window.removeEventListener('pointermove', onPointerMove)
   }, [])
   useFrame(({ clock }, delta) => {
+    if (frozen) return
     const nearHero = pointerNearHero.current
     const pulse = reduced ? 0.18 : 0.15 + (Math.sin(clock.elapsedTime * 1.35) + 1) * 0.075
     const glitch = THREE.MathUtils.clamp((glitchUntil.current - performance.now()) / 520, 0, 1)
