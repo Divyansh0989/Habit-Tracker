@@ -63,10 +63,9 @@ function Chip({id,detail,open,children,side,active=false}) {
     <button className="chip-main" onClick={()=>open(id)} aria-haspopup="dialog"><small>{labels[id]}</small><strong>{detail}</strong>{children}</button>
   </div>
 }
-const HeroStage=React.memo(function HeroStage({focusRunning,completion,rings,dayCount,month,onWedge}){
+const HeroStage=React.memo(function HeroStage({isSongPlaying,habitCompleteTrigger}){
   return <div className="deck-scene"><React.Suspense fallback={<div className="spiderman-stage stage-loading">Loading 3D stage...</div>}>
-    <SpidermanCenterpiece3D rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} focusRunning={focusRunning} completion={completion}
-      fallback={<div className="stage-fallback">3D stage unavailable. The progress deck remains available below.</div>}/>
+    <SpidermanCenterpiece3D isSongPlaying={isSongPlaying} habitCompleteTrigger={habitCompleteTrigger}/>
   </React.Suspense></div>
 })
 function scrollToDeck(id) {
@@ -74,9 +73,15 @@ function scrollToDeck(id) {
 }
 export function Command({data,update,route,go}) {
   const [completion,setCompletion]=useState(0)
+  const [isSongPlaying,setIsSongPlaying]=useState(false)
   const [inspector,setInspector]=useState(null)
   const deck=React.useRef(null)
   useCommandChoreography(deck)
+  useEffect(()=>{
+    const onPlayback=event=>setIsSongPlaying(!!event.detail?.playing)
+    window.addEventListener('chronos:memory-play-state',onPlayback)
+    return()=>window.removeEventListener('chronos:memory-play-state',onPlayback)
+  },[])
   const dialog=React.useRef(null),habitDialog=React.useRef(null)
   useEffect(()=>{
     const d=dialog.current
@@ -162,7 +167,7 @@ export function Command({data,update,route,go}) {
     window.dispatchEvent(new CustomEvent('chronos:chip-focus',{detail:side}))
   }
   return <div className="spatial-deck" ref={deck}>
-    <HeroStage focusRunning={focusRunning} completion={completion} rings={rings} dayCount={daysInMonth(month)} month={month} onWedge={toggleDay}/>
+    <HeroStage isSongPlaying={isSongPlaying} habitCompleteTrigger={completion}/>
     <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
     <div className="deck-sticky">
     <div className="beat-overview">
