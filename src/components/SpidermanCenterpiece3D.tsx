@@ -15,6 +15,7 @@ import { StageTargeting } from './StageTargeting'
 
 // The exported GLB already contains the Mixamo-to-glTF Y-up conversion on its armature.
 const MODEL_URL = '/models/spiderman.glb'
+const MODEL_ROTATION_X = 0
 const HERO_HEIGHT = 2.2
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type WristProjection = { x: number; y: number }
@@ -35,12 +36,8 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
-function Model({ reduced, debugMode, debugRotationX, debugRotationY, debugScale, onSelect, hovered, wristScreen }: {
+function Model({ reduced, onSelect, hovered, wristScreen }: {
   reduced: boolean
-  debugMode: boolean
-  debugRotationX: number
-  debugRotationY: number
-  debugScale: number
   onSelect: () => void
   hovered: React.RefObject<boolean>
   wristScreen: React.RefObject<WristScreen>
@@ -90,11 +87,13 @@ function Model({ reduced, debugMode, debugRotationX, debugRotationY, debugScale,
         }
       }
     })
+    obj.position.set(0, 0, 0)
+    obj.rotation.set(MODEL_ROTATION_X, 0, 0)
     obj.updateMatrixWorld(true)
     const sourceBox = new THREE.Box3().setFromObject(obj)
     const sourceSize = sourceBox.getSize(new THREE.Vector3())
     const scale = HERO_HEIGHT / Math.max(sourceSize.y, 0.001)
-    obj.scale.multiplyScalar(scale)
+    obj.scale.setScalar(scale)
     obj.updateMatrixWorld(true)
     const scaledBox = new THREE.Box3().setFromObject(obj)
     const scaledCenter = scaledBox.getCenter(new THREE.Vector3())
@@ -103,42 +102,6 @@ function Model({ reduced, debugMode, debugRotationX, debugRotationY, debugScale,
       leftWristWorld: new THREE.Vector3(), rightWristWorld: new THREE.Vector3() }
   }, [gltf.scene, gl])
   const { actions, mixer } = useAnimations(gltf.animations, normalized.obj)
-  useLayoutEffect(() => {
-    const box = new THREE.Box3().setFromObject(gltf.scene)
-    const size = box.getSize(new THREE.Vector3())
-    const changed = [] as { name: string; position: number[]; rotation: number[] }[]
-    gltf.scene.traverse(node => {
-      const position = [node.position.x, node.position.y, node.position.z]
-      const rotation = [node.rotation.x, node.rotation.y, node.rotation.z]
-      if (position.some(value => Math.abs(value) > 1e-5) || rotation.some(value => Math.abs(value) > 1e-5)) {
-        changed.push({ name: node.name || node.type, position, rotation })
-      }
-    })
-    console.log('[Spider-Man GLB diagnostics]', {
-      size: { x: size.x, y: size.y, z: size.z },
-      min: { x: box.min.x, y: box.min.y, z: box.min.z },
-      max: { x: box.max.x, y: box.max.y, z: box.max.z },
-      animations: gltf.animations.map(animation => animation.name),
-      transformedSceneNodes: changed,
-    })
-  }, [gltf.scene, gltf.animations])
-  useLayoutEffect(() => {
-    const model = modelGroup.current
-    const parent = model?.parent
-    if (!model || !parent) return
-    model.position.set(...normalized.offset)
-    model.rotation.set(debugRotationX, debugRotationY, 0)
-    model.scale.setScalar(debugScale)
-    model.updateWorldMatrix(true, true)
-    const bounds = new THREE.Box3().setFromObject(model)
-    const center = bounds.getCenter(new THREE.Vector3())
-    const parentOrigin = parent.getWorldPosition(new THREE.Vector3())
-    parent.worldToLocal(center)
-    model.position.x -= center.x
-    model.position.y -= bounds.min.y - parentOrigin.y
-    model.position.z -= center.z
-    model.updateWorldMatrix(true, true)
-  }, [normalized, debugRotationX, debugRotationY, debugScale])
   useEffect(() => {
     window.dispatchEvent(new Event('chronos:stage-ready'))
   }, [normalized])
@@ -242,7 +205,7 @@ function Model({ reduced, debugMode, debugRotationX, debugRotationY, debugScale,
     })
   }, [normalized])
   useFrame(({ camera }) => {
-    if (debugMode || !group.current) return
+    if (!group.current) return
     normalized.leftWristWorld.copy(normalized.leftWristLocal)
     normalized.rightWristWorld.copy(normalized.rightWristLocal)
     group.current.localToWorld(normalized.leftWristWorld).project(camera)
@@ -254,7 +217,7 @@ function Model({ reduced, debugMode, debugRotationX, debugRotationY, debugScale,
     wristScreen.current.ready = true
   })
   return <group ref={anchor} position={[0, -1.5, 0]}><group ref={group}>
-    <group ref={modelGroup}><primitive object={normalized.obj} /></group>
+    <group ref={modelGroup} scale={normalized.scale} position={normalized.offset}><primitive object={normalized.obj} /></group>
     <mesh position={[0, HERO_HEIGHT / 2, 0]}
       onPointerOver={e => { e.stopPropagation(); hovered.current = true; gl.domElement.style.cursor = 'pointer' }}
       onPointerOut={() => { hovered.current = false; gl.domElement.style.cursor = '' }}
@@ -334,10 +297,9 @@ function sampleCameraKeys(progress: number, keys: readonly (readonly [number, nu
   out.set(THREE.MathUtils.lerp(a[1], b[1], t), THREE.MathUtils.lerp(a[2], b[2], t), THREE.MathUtils.lerp(a[3], b[3], t))
 }
 
-function CameraFit({ focusRunning, reduced, debugMode, scroll, velocity }: {
+function CameraFit({ focusRunning, reduced, scroll, velocity }: {
   focusRunning: boolean
   reduced: boolean
-  debugMode: boolean
   scroll: React.RefObject<number>
   velocity: React.RefObject<number>
 }) {
@@ -388,25 +350,7 @@ function CameraFit({ focusRunning, reduced, debugMode, scroll, velocity }: {
     baseTarget.current.copy(controls.current?.target ?? new THREE.Vector3(0, -0.4, 0))
     invalidate()
   }, [camera, size.width, size.height, invalidate])
-  useEffect(() => {
-    const reset = () => {
-      camera.position.set(0, 1.35, 5.2)
-      camera.lookAt(0, 1.1, 0)
-      if (controls.current) {
-        controls.current.target.set(0, 1.1, 0)
-        controls.current.update()
-        baseTarget.current.copy(controls.current.target)
-      }
-      basePosition.current.copy(camera.position)
-      rigActive.current = false
-      appliedFocus.current = 0
-      invalidate()
-    }
-    window.addEventListener('chronos:debug-camera-reset', reset)
-    return () => window.removeEventListener('chronos:debug-camera-reset', reset)
-  }, [camera, invalidate])
   useFrame((_, delta) => {
-    if (debugMode) return
     if (camera instanceof THREE.PerspectiveCamera) {
       const target = (focusRunning ? 36 : baseFov.current) + (reduced ? 0 : THREE.MathUtils.clamp(velocity.current * 1.5, -1.5, 1.5))
       const fov = reduced ? target : THREE.MathUtils.damp(camera.fov, target, 5, delta)
@@ -469,7 +413,7 @@ function useRadialTexture() {
   return texture
 }
 
-function Atmosphere({ reduced, frozen, pointer, particlesEnabled }: { reduced: boolean; frozen: boolean; pointer: React.RefObject<{ x: number; y: number }>; particlesEnabled: boolean }) {
+function Atmosphere({ reduced, pointer, particlesEnabled }: { reduced: boolean; pointer: React.RefObject<{ x: number; y: number }>; particlesEnabled: boolean }) {
   const halo = useRadialTexture()
   const particles = useRef<THREE.Points>(null)
   const geometry = useMemo(() => {
@@ -489,15 +433,15 @@ function Atmosphere({ reduced, frozen, pointer, particlesEnabled }: { reduced: b
   }, [])
   useEffect(() => () => geometry.dispose(), [geometry])
   useFrame(({ clock }) => {
-    if (reduced || frozen) return
+    if (reduced) return
     const t = clock.elapsedTime
     if (particles.current) particles.current.position.x = Math.sin(t * 0.16) * 0.06
   })
   return <>
     <fog attach="fog" args={['#05070A', 7, 18]} />
-    <NightSkyline frozen={frozen} />
+    <NightSkyline />
     <RainSystem3D reduced={reduced} />
-    <StageSurroundings halo={halo} reduced={reduced} frozen={frozen} pointer={pointer} />
+    <StageSurroundings halo={halo} reduced={reduced} pointer={pointer} />
     {particlesEnabled && <points ref={particles} geometry={geometry}>
       <pointsMaterial size={0.018} vertexColors transparent opacity={0.45} depthWrite={false} />
     </points>}
@@ -607,11 +551,7 @@ function ScrollMotion({ current, globalCurrent, velocity, reduced }: {
 }
 
 export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusRunning, completion = 0, fallback }: Props) {
-  const debugMode = true
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [debugRotationX, setDebugRotationX] = useState(0)
-  const [debugRotationY, setDebugRotationY] = useState(0)
-  const [debugScale, setDebugScale] = useState(1)
   const stage = useRef<HTMLDivElement>(null)
   const hovered = useRef(false)
   const scrollCurrent = useRef(0)
@@ -632,7 +572,6 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
   const quoteNodes = useRef<(HTMLDivElement | null)[]>([])
   const mobileQuoteNodes = useRef<(HTMLDivElement | null)[]>([])
   const previousCompletion = useRef(completion)
-  const debugFrozen = reduced || debugMode
   useEffect(() => {
     const react = () => { reaction.current = performance.now() }
     window.addEventListener('chronos:memory-select', react)
@@ -666,44 +605,20 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
   return <div className="spiderman-stage" ref={stage}>
     <div className="stage-canvas-wrap">
     <StageBoundary fallback={fallback}>
-      <Canvas camera={{ position: [0, -0.2, 5.2], fov: 37 }} dpr={[1.25, 2]} shadows={false} frameloop="demand"
+      <Canvas camera={{ position: [0, -0.2, 5.2], fov: 37 }} dpr={[1.25, 2]} shadows={false}
         onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.24 }}
-        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
+        frameloop={reduced ? 'demand' : 'always'} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }}
         fallback={fallback}>
-        <ScrollMotion current={scrollCurrent} globalCurrent={globalScrollCurrent} velocity={scrollVelocity} reduced={debugFrozen} />
-        <MusicOrbitMotion nodes={musicNodes} hovered={musicHovered} reduced={debugFrozen} frozen={debugMode} />
-        <OrbitingQuotes3D nodes={quoteNodes} mobileNodes={mobileQuoteNodes} reduced={debugFrozen} scroll={scrollCurrent} />
-        <CameraFit focusRunning={focusRunning} reduced={debugFrozen} debugMode={debugMode} scroll={globalScrollCurrent} velocity={scrollVelocity} />
-        <Lights focusRunning={focusRunning} reduced={debugFrozen} hovered={hovered} reaction={reaction} scroll={globalScrollCurrent} beat={scrollCurrent} />
-        <Atmosphere reduced={debugFrozen} frozen={debugMode} pointer={pointer} particlesEnabled={true} />
-        <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={debugFrozen} reaction={reaction} scrollCurrent={scrollCurrent} scrollVelocity={scrollVelocity} hovered={hovered} />
-        <Suspense fallback={null}><Model reduced={debugFrozen} debugMode={debugMode} debugRotationX={debugRotationX} debugRotationY={debugRotationY} debugScale={debugScale} onSelect={pulse} hovered={hovered} wristScreen={wristScreen} /></Suspense>
+        <ScrollMotion current={scrollCurrent} globalCurrent={globalScrollCurrent} velocity={scrollVelocity} reduced={reduced} />
+        <MusicOrbitMotion nodes={musicNodes} hovered={musicHovered} reduced={reduced} />
+        <OrbitingQuotes3D nodes={quoteNodes} mobileNodes={mobileQuoteNodes} reduced={reduced} scroll={scrollCurrent} />
+        <CameraFit focusRunning={focusRunning} reduced={reduced} scroll={globalScrollCurrent} velocity={scrollVelocity} />
+        <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} reaction={reaction} scroll={globalScrollCurrent} beat={scrollCurrent} />
+        <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={true} />
+        <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} scrollCurrent={scrollCurrent} scrollVelocity={scrollVelocity} hovered={hovered} />
+        <Suspense fallback={null}><Model reduced={reduced} onSelect={pulse} hovered={hovered} wristScreen={wristScreen} /></Suspense>
       </Canvas>
     </StageBoundary>
-    </div>
-    <div onPointerDown={event => event.stopPropagation()} style={{ position: 'fixed', zIndex: 10000, left: 12, top: 62,
-      display: 'grid', gap: 5, padding: 8, color: '#d9e6f2', background: 'rgba(5,9,14,.94)',
-      border: '1px solid rgba(78,205,196,.48)', borderRadius: 8, font: '10px JetBrains Mono, monospace',
-      boxShadow: '0 8px 24px rgba(0,0,0,.4)', pointerEvents: 'auto' }}>
-      <strong style={{ color: '#4ecdc4', letterSpacing: '.08em' }}>MODEL DEBUG</strong>
-      {([['X', debugRotationX, setDebugRotationX], ['Y', debugRotationY, setDebugRotationY]] as const).map(([axis, selected, set]) => (
-        <div key={axis} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-          <span style={{ width: 12 }}>{axis}</span>
-          {[0, Math.PI / 2, -Math.PI / 2, Math.PI].map(angle => <button key={angle} type="button"
-            aria-pressed={selected === angle} onClick={() => set(angle)} style={{ padding: '3px 5px', borderRadius: 4,
-              color: selected === angle ? '#061013' : '#b7c5d2', background: selected === angle ? '#4ecdc4' : '#141d27',
-              border: '1px solid #283744', cursor: 'pointer', font: 'inherit' }}>{Math.round(angle * 180 / Math.PI)}°</button>)}
-        </div>
-      ))}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}><span style={{ width: 12 }}>S</span>
-        {([['Auto', 1], ['0.5×', 0.5], ['0.1×', 0.1], ['0.01×', 0.01]] as const).map(([label, value]) =>
-          <button key={label} type="button" aria-pressed={debugScale === value} onClick={() => setDebugScale(value)}
-            style={{ padding: '3px 5px', borderRadius: 4, color: debugScale === value ? '#061013' : '#b7c5d2',
-              background: debugScale === value ? '#e5a93c' : '#141d27', border: '1px solid #283744', cursor: 'pointer', font: 'inherit' }}>{label}</button>)}
-      </div>
-      <button type="button" onClick={() => window.dispatchEvent(new Event('chronos:debug-camera-reset'))}
-        style={{ padding: '4px 6px', borderRadius: 4, color: '#d9e6f2', background: '#141d27', border: '1px solid #283744',
-          cursor: 'pointer', font: 'inherit' }}>Reset Camera</button>
     </div>
     <svg className="stage-corner-filaments" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
       <g fill="none" stroke="rgba(190,205,218,.75)" strokeWidth="1">

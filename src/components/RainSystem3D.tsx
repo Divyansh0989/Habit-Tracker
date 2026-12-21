@@ -123,7 +123,7 @@ export function DaisRainRipples({ reduced, planeOffset = 0.008 }: { reduced: boo
   </instancedMesh>
 }
 
-export function NightSkyline({ frozen = false }: { frozen?: boolean }) {
+export function NightSkyline() {
   const buildings = useRef<THREE.InstancedMesh>(null)
   const windows = useRef<THREE.InstancedMesh>(null)
   const beacons = useRef<THREE.InstancedMesh>(null)
@@ -189,7 +189,6 @@ export function NightSkyline({ frozen = false }: { frozen?: boolean }) {
     }
   }, [city])
   useFrame(({ clock }) => {
-    if (frozen) return
     if (!beacons.current) return
     city.beacons.forEach((_, i) => {
       const blink = Math.max(0.12, (Math.sin(clock.elapsedTime * 2.8 + i * 1.9) + 1) * 0.5)

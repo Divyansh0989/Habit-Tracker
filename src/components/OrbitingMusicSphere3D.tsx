@@ -2,11 +2,10 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
-export function MusicOrbitMotion({ nodes, hovered, reduced, frozen = false }: {
+export function MusicOrbitMotion({ nodes, hovered, reduced }: {
   nodes: React.RefObject<(HTMLButtonElement | null)[]>
   hovered: React.RefObject<boolean>
   reduced: boolean
-  frozen?: boolean
 }) {
   const { gl } = useThree()
   const point = useMemo(() => new THREE.Vector3(), [])
@@ -40,7 +39,6 @@ export function MusicOrbitMotion({ nodes, hovered, reduced, frozen = false }: {
     return () => { observer.disconnect(); window.removeEventListener('resize', measure) }
   }, [gl, nodes])
   useFrame(({ camera }, delta) => {
-    if (frozen) return
     if (overlay.current?.inert) return
     const l = layout.current
     if (l.mobile) {
