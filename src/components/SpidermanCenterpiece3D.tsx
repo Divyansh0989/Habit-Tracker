@@ -13,10 +13,13 @@ import { getCommandScrollProgress } from '../animation/commandScroll'
 import { OrbitingQuotes3D, QuoteOverlay } from './OrbitingQuotes3D'
 import { StageTargeting } from './StageTargeting'
 
-// The exported GLB already contains the Mixamo-to-glTF Y-up conversion on its armature.
+// The clean static mesh tracks the cursor from its foot-centered wrapper pivot.
+const MODEL_Y_ROTATION = 0
 const MODEL_URL = '/models/spiderman.glb'
 const MODEL_ROTATION_X = 0
 const HERO_HEIGHT = 2.2
+const HEAD_YAW_LIMIT = 0.32
+const HEAD_PITCH_LIMIT = 0.14
 type HabitRing = { id: string; name: string; days: Record<number, string | undefined> }
 type WristProjection = { x: number; y: number }
 type WristScreen = { left: WristProjection; right: WristProjection; ready: boolean }
@@ -36,17 +39,23 @@ class StageBoundary extends React.Component<{ fallback: React.ReactNode; childre
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
-function Model({ reduced, onSelect, hovered, wristScreen }: {
+function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
   reduced: boolean
+  pointer: React.RefObject<{ x: number; y: number }>
   onSelect: () => void
   hovered: React.RefObject<boolean>
   wristScreen: React.RefObject<WristScreen>
+  scroll: React.RefObject<number>
 }) {
   const gltf = useGLTF(MODEL_URL)
   const gl = useThree(s => s.gl)
   const group = useRef<THREE.Group>(null)
   const modelGroup = useRef<THREE.Group>(null)
   const anchor = useRef<THREE.Group>(null)
+  const headRef = useRef<THREE.Object3D | null>(null)
+  const headOffset = useRef(new THREE.Quaternion())
+  const headTarget = useRef(new THREE.Quaternion())
+  const headEuler = useRef(new THREE.Euler())
   const normalized = useMemo(() => {
     const obj = clone(gltf.scene)
     const lifted = new Map<THREE.Material, THREE.Material>()
@@ -108,6 +117,11 @@ function Model({ reduced, onSelect, hovered, wristScreen }: {
   useEffect(() => {
     const wrapper = group.current
     const modelWrapper = modelGroup.current
+    const headBone = normalized.obj.getObjectByName('mixamorig:Head')
+      ?? normalized.obj.getObjectByName('mixamorigHead')
+      ?? normalized.obj.getObjectByName('Head')
+    headRef.current = headBone ?? normalized.obj.getObjectByName('SpideyHead') ?? null
+    headOffset.current.identity()
     if (!wrapper || !modelWrapper) return
     wrapper.updateWorldMatrix(true, true)
     const box = new THREE.Box3().setFromObject(modelWrapper)
@@ -204,8 +218,20 @@ function Model({ reduced, onSelect, hovered, wristScreen }: {
       }
     })
   }, [normalized])
-  useFrame(({ camera }) => {
+  useFrame(({ clock, camera }, delta) => {
     if (!group.current) return
+    group.current.rotation.set(0, MODEL_Y_ROTATION - 0.18 + scroll.current * 0.4, 0)
+    const breath = reduced ? 0 : Math.sin(clock.elapsedTime * 1.4) * 0.0018
+    group.current.scale.setScalar(1 + breath)
+    if (headRef.current) {
+      const lookX = reduced ? 0 : THREE.MathUtils.clamp(pointer.current.x, -1, 1) * HEAD_YAW_LIMIT
+      const lookY = reduced ? 0 : -THREE.MathUtils.clamp(pointer.current.y, -1, 1) * HEAD_PITCH_LIMIT
+      const speed = reduced ? 1 : 1 - Math.exp(-14 * delta)
+      headEuler.current.set(lookY, lookX, 0, 'XYZ')
+      headTarget.current.setFromEuler(headEuler.current)
+      headOffset.current.slerp(headTarget.current, speed)
+      headRef.current.quaternion.multiply(headOffset.current)
+    }
     normalized.leftWristWorld.copy(normalized.leftWristLocal)
     normalized.rightWristWorld.copy(normalized.rightWristLocal)
     group.current.localToWorld(normalized.leftWristWorld).project(camera)
@@ -616,7 +642,7 @@ export function SpidermanCenterpiece3D({ rings, dayCount, month, onWedge, focusR
         <Lights focusRunning={focusRunning} reduced={reduced} hovered={hovered} reaction={reaction} scroll={globalScrollCurrent} beat={scrollCurrent} />
         <Atmosphere reduced={reduced} pointer={pointer} particlesEnabled={true} />
         <Pedestal rings={rings} dayCount={dayCount} month={month} onWedge={onWedge} onHover={onHover} reduced={reduced} reaction={reaction} scrollCurrent={scrollCurrent} scrollVelocity={scrollVelocity} hovered={hovered} />
-        <Suspense fallback={null}><Model reduced={reduced} onSelect={pulse} hovered={hovered} wristScreen={wristScreen} /></Suspense>
+        <Suspense fallback={null}><Model reduced={reduced} pointer={pointer} onSelect={pulse} hovered={hovered} wristScreen={wristScreen} scroll={globalScrollCurrent} /></Suspense>
       </Canvas>
     </StageBoundary>
     </div>
