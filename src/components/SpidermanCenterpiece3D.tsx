@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -132,7 +132,7 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
     normalized.leftWristLocal.copy(wrapper.worldToLocal(leftWorld))
     normalized.rightWristLocal.copy(wrapper.worldToLocal(rightWorld))
   }, [normalized])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const resolveAction = (name: string) => {
       const normalizedName = name.toLowerCase().replace(/[^a-z0-9]/g, '')
       const key = Object.keys(actions).find(candidate => candidate.toLowerCase().replace(/[^a-z0-9]/g, '') === normalizedName
@@ -162,7 +162,7 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
       action.clampWhenFinished = !loop
       action.paused = reduced
       if (active) action.crossFadeFrom(active, 0.35, true)
-      else action.fadeIn(0.35)
+      else action.setEffectiveWeight(1)
       action.play()
       active = action
     }
@@ -199,7 +199,9 @@ function Model({ reduced, pointer, onSelect, hovered, wristScreen, scroll }: {
     window.addEventListener('chronos:memory-play-state', onPlayback)
     window.addEventListener('chronos:hero-pulse', onReaction)
     window.addEventListener('chronos:habit-completed', onVictory)
-    if (!playOnce('Landing')) returnToIdle()
+    // Start the breathing loop before the first painted frame. The landing
+    // clip is intentionally not used here so the model never opens in a stunt pose.
+    returnToIdle()
     return () => {
       mixer.removeEventListener('finished', onFinished)
       window.removeEventListener('chronos:memory-play-state', onPlayback)
