@@ -1,4 +1,6 @@
 /* Projected quote cloud */
+.spatial-deck > .deck-scene .spiderman-stage > .stage-canvas-wrap { pointer-events: none; }
+.spatial-deck > .deck-scene .spiderman-stage > .stage-canvas-wrap canvas { pointer-events: auto; }
 .quote-accessibility{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .quote-overlay{
   position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden
