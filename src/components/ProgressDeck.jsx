@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
 import { getHabitMetrics } from '../data/habitMetrics'
 import { dateKey } from '../data/seed'
+import { useStoredPreference } from '../hooks/useStoredPreference'
 import '../styles/progress-deck.css'
+import '../styles/tracker-mission-log.css'
 
 
 function Panel({ title, children, className='' }) {
@@ -22,30 +24,66 @@ function Bars({ values, daily=false }) {
   </div>
 }
 
+function TrackerCheck({ row, day, onToggle }) {
+  const checked = !!row.completed[day.day-1]
+  const label = row.name+' · '+day.date+' · '+(checked?'completed':day.available?'pending':'future date')
+  return <label className="tracker-check" title={label}>
+    <input type="checkbox" checked={checked} disabled={!day.available} aria-label={label}
+      onChange={()=>onToggle(row.id,day.date)}/>
+    <span aria-hidden="true"><svg viewBox="0 0 16 16" fill="none">
+      <path d="m3.5 8 3 3 6-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg></span>
+  </label>
+}
+
 function TrackerWing({ m, start, end, onToggle, onEdit, onDelete }) {
   const days=m.daily.filter(d=>d.day>=start&&d.day<=end)
   return <div className="tracker-scroll"><table className="tracker-table">
     <thead><tr><th className="sticky-habit">Habit</th>{days.map(d=><th key={d.day} className={d.date===dateKey()?'today-column':(!d.available?'future-column':'')}>{d.day}</th>)}</tr>
       <tr><th className="sticky-habit">Day</th>{days.map(d=><th key={d.day} className={d.date===dateKey()?'today-column':(!d.available?'future-column':'')}>{new Date(d.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'}).slice(0,2)}</th>)}</tr></thead>
-    <tbody>{m.rows.map(row=><tr key={row.id}><th className="sticky-habit"><span className="tracker-habit-name">{row.name}</span><span className="tracker-habit-meta">{row.completionPercent}% · {row.done}/{row.total}</span><span className="habit-progress-track"><i style={{width:row.completionPercent+'%',background:row.color}}/></span>
-      <span className="tracker-row-actions"><button aria-label={'Edit '+row.name} onClick={()=>onEdit(row)}>✎</button><button aria-label={'Delete '+row.name} onClick={()=>onDelete(row)}>×</button></span></th>
+    <tbody>{m.rows.map(row=><tr key={row.id}><th className="sticky-habit" scope="row">
+      <span className="tracker-habit-heading"><span className="tracker-habit-name" title={row.name}>{row.name}</span>
+        <span className="tracker-row-actions"><button aria-label={'Edit '+row.name} onClick={()=>onEdit(row)}>Edit</button><button aria-label={'Delete '+row.name} onClick={()=>onDelete(row)}>Remove</button></span></span>
+      <span className="tracker-habit-meta" title={'Best streak: '+row.bestStreak+' days'}>{row.completionPercent}% · {row.done}/{row.total} · {row.currentStreak}d / {row.bestStreak}d</span>
+      <span className="habit-progress-track"><i style={{width:row.completionPercent+'%'}}/></span></th>
       {days.map(d=><td key={d.day} className={(d.date===dateKey()?'today-column ':'')+(!d.available?'future-column':'')}>
-        <input type="checkbox" checked={row.completed[d.day-1]} disabled={!d.available}
-          title={row.name+' · '+d.date+' · '+(row.completed[d.day-1]?'Completed':d.available?'Pending':'Future date')}
-          aria-label={row.name+' · '+d.date+' · '+(row.completed[d.day-1]?'completed':d.available?'pending':'future date')}
-          onChange={()=>onToggle(row.id,d.date)}/></td>)}</tr>)}</tbody>
+        <TrackerCheck row={row} day={d} onToggle={onToggle}/></td>)}</tr>)}</tbody>
   </table></div>
 }
 
 export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew, onEdit, onDelete, onToday, trackerExtra, analyticsLeft, analyticsRight }) {
-  const [trackerRange, setTrackerRange] = useState(0)
+  const [trackerRange, setTrackerRange] = useStoredPreference('chronos_tracker_range_v1', ()=>new Date().getDate()>14?1:0, value=>value===0||value===1)
+  const progressRef = useRef(null)
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let observer
+    const setup = () => {
+      observer?.disconnect()
+      const charts = progressRef.current?.querySelectorAll('.progress-chart, .progress-donut')
+      if (!charts) return
+      charts.forEach(chart => { chart.classList.remove('chart-waiting', 'chart-revealed') })
+      if (media.matches || !('IntersectionObserver' in window)) return
+      observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return
+          entry.target.classList.remove('chart-waiting')
+          entry.target.classList.add('chart-revealed')
+          observer.unobserve(entry.target)
+        })
+      }, { threshold: 0.15 })
+      charts.forEach(chart => { chart.classList.add('chart-waiting'); observer.observe(chart) })
+    }
+    setup()
+    media.addEventListener('change', setup)
+    return () => { observer?.disconnect(); media.removeEventListener('change', setup) }
+  }, [])
   const m=useMemo(()=>getHabitMetrics(habits,edits,month),[habits,edits,month])
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
   const currentMonth=dateKey().slice(0,7)
   return <>
-    <section className="corridor-zone progress-deck" aria-label="Chronos Atlas Progress Deck">
+    <section ref={progressRef} className="corridor-zone progress-deck" aria-label="The Burden Progress Deck">
       <div className="corridor-wing">
-        <div className="progress-heading"><div><small>CHRONOS ATLAS / ANALYTICS</small><h2>Progress Deck</h2></div><span>{monthLabel}</span></div>
+        <div className="progress-heading"><div><small>CHAPTER 03 / PROGRESS</small><h2>Progress Deck</h2></div><span>{monthLabel}</span></div>
         <Panel title="Weekly Progress"><Bars values={m.weekly}/></Panel>
         <Panel title="Daily Progress"><Bars values={m.daily} daily/></Panel>
         {analyticsLeft}
@@ -70,7 +108,7 @@ export function ProgressDeck({ habits, edits, month, shiftMonth, onToggle, onNew
     </section>
     <section className="habit-grid-section tracker-dock" id="habit-tracker" aria-label="Habit Tracker">
       <header className="tracker-dock-head">
-        <div className="tracker-dock-title"><small>CHRONOS ATLAS / RECORDS</small><h2>Habit Tracker</h2>
+        <div className="tracker-dock-title"><small>CHAPTER 04 / REBUILD</small><h2>Habit Tracker</h2>
           <div className="tracker-month"><button onClick={()=>shiftMonth(-1)} aria-label="Previous month">‹</button><span>{monthLabel}</span><button onClick={()=>shiftMonth(1)} aria-label="Next month">›</button>{month!==currentMonth&&<button className="tracker-today" onClick={onToday}>Today</button>}</div>
         </div>
         <div className="tracker-range" role="group" aria-label="Choose habit tracker weeks">

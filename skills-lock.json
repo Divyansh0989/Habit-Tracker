@@ -1,0 +1,89 @@
+{
+  "skills": {
+    "ai-ui-ux-motion-engine": {
+      "commit": "c656647a82617b06095a88d6928678d0252e1691",
+      "computedHash": "322607578426e55008ac9dfc21da75c77d779b48173adc12fe455ecb1800b94a",
+      "skillPath": "skills/ai-ui-ux-motion-engine/SKILL.md",
+      "source": "OpaceDigitalAgency/ai-ui-ux-motion-engine",
+      "sourceType": "github"
+    },
+    "framer-motion": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "24cc5ebf515e343fb88c5d537292837122ea4a4eeb13a40d30b9bfaf73a819e7",
+      "skillPath": "framer-motion/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "gsap-core": {
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "dfc8ba849fa8b81c8cc60964ee2a5fa8db4b2a2611801cf549a5b267b8284fa5",
+      "skillPath": "skills/gsap-core/SKILL.md",
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
+    "gsap-frameworks": {
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "25f2f1f85c3d7a6431623c50e894af58213cc96d4e6660564be80ca011b883f6",
+      "skillPath": "skills/gsap-frameworks/SKILL.md",
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
+    "gsap-performance": {
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "4dd4382cad329927a248fbe55c426901f2bf4f5c598db6ef5ec38c19861b829f",
+      "skillPath": "skills/gsap-performance/SKILL.md",
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
+    "gsap-plugins": {
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "328b52a98e9704c0349ba2cee23a6a92376c06b6b1fd3e60e5c20395b55e25e8",
+      "skillPath": "skills/gsap-plugins/SKILL.md",
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
+    "gsap-react": {
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "35fd08f2cbfc945f1a8cdd39e232882a19e27781a4043ee1bc71f65432f03389",
+      "skillPath": "skills/gsap-react/SKILL.md",
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
+    "gsap-scrolltrigger": {
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "c29c5a0fb1506a7f577fe68282eafc6df14b8d2b8ecd24f1f05836f5a0957b67",
+      "skillPath": "skills/gsap-scrolltrigger/SKILL.md",
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
+    "gsap-timeline": {
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "622140f48b7aa6bcf2f4d4c050b8fa20effa533688a1650854f5ffc1be169a0b",
+      "skillPath": "skills/gsap-timeline/SKILL.md",
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
+    "gsap-utils": {
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "d05b56284eea0118d481b8c673aff27cae66199282995bfe78315785f561002d",
+      "skillPath": "skills/gsap-utils/SKILL.md",
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
+    "motion-design": {
+      "commit": "d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb",
+      "computedHash": "be5bc38a720ec04b0c78ebf33b30e2bc8fde2d0cb3c5d4f37d383059d341802f",
+      "skillPath": "skills/motion-design/SKILL.md",
+      "source": "LottieFiles/motion-design-skill",
+      "sourceType": "github"
+    },
+    "three-js": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "68973cfdf347eea222221e64ae159a4e7a8468e6b1a74f2f5bb3342bea5128e5",
+      "skillPath": "three-js/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -30,14 +30,8 @@ export function seedData() {
       {id:'B03',title:'Thinking in Systems',pages:96,total:240,status:'Reading'}
     ],
     sessions:[{date:dateKey(),minutes:48,pages:24}],
-    logs:[
-      {id:142,date:dateKey(),title:'A clear afternoon',body:'A focused stretch of work made space for a quieter evening. The reading session helped me connect ideas across projects.',mood:8,energy:7},
-      {id:141,date:dateKey(new Date(Date.now()-86400000)),title:'Finding the rhythm',body:'Kept the morning routine simple. A walk after lunch restored my attention.',mood:7,energy:8},
-      {id:140,date:dateKey(new Date(Date.now()-172800000)),title:'Notes from the desk',body:'Finished the first draft and marked questions for tomorrow.',mood:6,energy:5}
-    ],
-    principles:[{id:1,text:'Protect the first hour for meaningful work.',pinned:true},{id:2,text:'Record observations before drawing conclusions.',pinned:true},{id:3,text:'Consistency compounds over time.',pinned:true}],
-    goals:[{id:1,name:'Sustained focus',habit:'focus',progress:72},{id:2,name:'Reading practice',habit:'read',progress:58},{id:3,name:'Daily movement',habit:'move',progress:81},{id:4,name:'Reflection rhythm',habit:'reflect',progress:64}],
-    wins:[{date:dateKey(),text:'Completed a focused work block'},{date:dateKey(new Date(Date.now()-86400000)),text:'Kept the reading streak alive'}],
+    // Legacy fields remain readable for existing archives.
+    logs:[],principles:[],goals:[],wins:[],
     settings:{theme:'OBSIDIAN',telemetry:true,animations:true,sounds:false,compact:false,grid:60,glow:55,cadence:30,focusMinutes:25}
   }
 }

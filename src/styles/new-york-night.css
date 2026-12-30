@@ -1,0 +1,9 @@
+.spatial-deck > .deck-scene .spiderman-stage:has(.stage-canvas-wrap) {
+  background: radial-gradient(ellipse at 50% 40%, #101a2a 0%, #080b13 54%, #050608 100%);
+}
+
+/* Blend the distant scenery into the darker telemetry rails. */
+.spatial-deck > .deck-scene .spiderman-stage > .stage-canvas-wrap {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}

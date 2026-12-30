@@ -1,0 +1,291 @@
+/* Shared visual language for The Burden. */
+:root {
+  --palette-midnight: #080b13;
+  --palette-storm: #101a2a;
+  --palette-slate: #26364b;
+  --palette-red: #e43b45;
+  --palette-cyan: #36cfc3;
+  --palette-amber: #d6a65d;
+  --palette-white: #e8edf3;
+  --palette-mist: #91a0b2;
+}
+
+.app {
+  --font-ui: 'Inter', sans-serif;
+  --font-body: var(--font-ui);
+  --bg: var(--palette-midnight);
+  --surface: var(--palette-storm);
+  --amber: var(--palette-amber);
+  --cyan: var(--palette-cyan);
+  --muted: var(--palette-mist);
+  --text: var(--palette-white);
+  --line: rgba(145, 160, 178, .14);
+  --dim: #26364b;
+  background-color: var(--palette-midnight);
+  background-image: radial-gradient(ellipse at 50% 18%, rgba(38, 54, 75, .16), transparent 62%);
+}
+
+/* The corridor stylesheet has a more specific stage background. */
+.spatial-deck > .deck-scene .spiderman-stage {
+  background: radial-gradient(ellipse at 50% 44%, #101a2a 0%, #080b13 58%, #080b13 100%);
+}
+.app :is(h1, h2, h3) {
+  font-family: 'Space Grotesk', sans-serif;
+}
+.app :is(.shard-index, .shard-meta, .tracker-month, .chart-axis, .progress-kpi small,
+  .tracker-dock-title small, .progress-heading small) {
+  font-family: 'JetBrains Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+
+.app:has(.command-grid) { background: var(--palette-midnight); }
+.status,
+.navigation-strip,
+.module-nav { background-color: rgba(8, 11, 19, .94); }
+.status { border-color: rgba(145, 160, 178, .12); }
+.module-nav { border-color: rgba(145, 160, 178, .12); }
+.module-nav a[aria-current] { color: var(--palette-white); border-color: var(--palette-cyan); }
+.module-nav a:hover { color: var(--palette-white); }
+
+button,
+input,
+textarea,
+select { border-radius: 7px; }
+button { background: rgba(16, 26, 42, .78); border-color: rgba(145, 160, 178, .18); }
+button:hover,
+a:hover { color: var(--palette-white); border-color: rgba(54, 207, 195, .58); }
+:focus-visible { outline-color: var(--palette-cyan); }
+
+.panel,
+.orbital-panel,
+.inline-editor,
+.module-panel,
+.module-editor,
+.progress-panel,
+.progress-kpi {
+  border-color: rgba(145, 160, 178, .16);
+  border-radius: 12px;
+  background-color: rgba(16, 26, 42, .76);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .16);
+}
+.panel:before,
+.orbital-panel:before { display: none; }
+.panel-head { background: transparent; border-color: rgba(145, 160, 178, .12); }
+.panel-head h2 { font-size: 12px; letter-spacing: 0; text-transform: none; }
+.wave,
+.heatmap,
+.scatter { box-shadow: none; }
+
+.command-grid .spiderman-stage {
+  background: radial-gradient(ellipse at 50% 45%, #101a2a 0%, #080b13 48%, #050608 100%);
+}
+.deck-scene .spiderman-stage {
+  background: radial-gradient(ellipse at 50% 44%, #101a2a 0%, #080b13 50%, #050608 100%);
+}
+.deck-scene .spiderman-stage:after,
+.deck-tethers,
+.calibration-rail,
+.stage-frame { display: none; }
+.command-grid .spiderman-stage:before,
+.deck-scene .spiderman-stage:before { color: rgba(255, 255, 255, .04); }
+.telemetry-chip {
+  border: 1px solid rgba(145, 160, 178, .18);
+  border-radius: 12px;
+  background: rgba(16, 26, 42, .72);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .18);
+}
+.telemetry-chip:before { opacity: .28; }
+.deck-dock {
+  border-color: rgba(145, 160, 178, .18);
+  border-radius: 16px;
+  background: rgba(8, 11, 19, .88);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .2);
+}
+.stage-title:before,
+.stage-title:after { display: none; }
+.stage-title h2 { color: var(--palette-white); }
+.stage-title p { color: var(--palette-mist); }
+
+.module-hero {
+  background: radial-gradient(ellipse at 50% 42%, #101a2a 0%, #080b13 48%, #050608 100%);
+}
+.module-wordmark { color: rgba(232, 237, 243, .035); }
+.module-tethers { opacity: .12; }
+.module-chip {
+  border: 1px solid rgba(145, 160, 178, .18);
+  border-radius: 12px;
+  background: rgba(16, 26, 42, .66);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .18);
+}
+.module-chip button { background: transparent; border: 0; }
+.module-deck-link {
+  border: 1px solid rgba(145, 160, 178, .16);
+  border-radius: 12px;
+  background: rgba(16, 26, 42, .84);
+}
+.module-workspace {
+  background: linear-gradient(to bottom, #0b111b, #080b13 240px);
+  border-color: rgba(145, 160, 178, .12);
+}
+.module-table th,
+.module-table td { border-color: rgba(145, 160, 178, .12); }
+.module-table tr:hover,
+.module-table .selected-book { background: rgba(54, 207, 195, .045); }
+.module-list button[aria-pressed=true] { border-color: rgba(54, 207, 195, .55); }
+.beacon-callout {
+  background: rgba(16, 26, 42, .9);
+  border-color: rgba(145, 160, 178, .22);
+  border-radius: 8px;
+}
+
+.music-orbit-card {
+  border-color: rgba(145, 160, 178, .2);
+  border-radius: 12px;
+  background: rgba(12, 19, 31, .88);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .24);
+}
+.music-orbit-card:hover,
+.music-orbit-card:focus-visible,
+.music-orbit-card[aria-pressed=true] {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
+}
+.music-orbit-card--active { animation: none; border-color: rgba(54, 207, 195, .55); }
+.music-orbit-card--playing[aria-pressed=true] {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .28), 0 0 calc(8px + var(--rhythm-pulse, 0) * 16px) rgba(54, 207, 195, .22);
+}
+.music-orbit-card .soundscape-art {
+  display: block;
+  position: relative;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: linear-gradient(160deg, #26364b, #101a2a 65%, #080b13);
+}
+.soundscape-art svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #101a2a; }
+.soundscape-art .soundscape-horizon { fill: none; stroke: #91a0b2; stroke-opacity: .35; }
+.music-orbit-card .soundscape-art--1 { background: linear-gradient(155deg, #101a2a, #594638 58%, #26364b); }
+.music-orbit-card .soundscape-art--2 { background: linear-gradient(155deg, #26364b, #34465c 60%, #101a2a); }
+.music-orbit-card .soundscape-art--3 { background: linear-gradient(155deg, #101a2a, #40303a 65%, #26364b); }
+.music-orbit-card .soundscape-art--4 { background: linear-gradient(155deg, #26364b, #504134 62%, #101a2a); }
+.music-web-links { opacity: .42; }
+.music-web-links .music-link-selected { filter: none; }
+.music-chapter-label {
+  position: absolute;
+  top: clamp(56px, 8vh, 86px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(232, 237, 243, .68);
+  font: 500 10px/1.4 var(--font-mono);
+  letter-spacing: .12em;
+}
+.music-orbit-overlay .audio-pill {
+  border-color: rgba(145, 160, 178, .2);
+  background: rgba(8, 11, 19, .94);
+  border-radius: 14px;
+}
+
+.progress-deck,
+.habit-grid-section { background: transparent; }
+.progress-deck {
+  background: radial-gradient(ellipse at 50% 15%, rgba(38, 54, 75, .3), transparent 62%);
+}
+.progress-panel,
+.progress-kpi { background: rgba(16, 26, 42, .72); }
+.progress-panel h3 { font-size: 15px; }
+.bar-track { background: repeating-linear-gradient(to top, rgba(232, 237, 243, .06) 0 1px, transparent 1px 25%); }
+.bar-track i {
+  background: linear-gradient(to top, #238f8a, var(--palette-cyan));
+  transition: height .48s cubic-bezier(.2, .72, .24, 1);
+}
+.tracker-dock {
+  border-color: rgba(145, 160, 178, .18);
+  background: rgba(12, 19, 31, .88);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .22);
+}
+.tracker-dock-table { border-color: rgba(145, 160, 178, .14); }
+.tracker-table thead th,
+.tracker-table .sticky-habit { background: #101a2a; }
+.tracker-table th, .tracker-table td {
+  border: 1px solid rgba(145, 160, 178, .13);
+  padding: 9px 8px;
+}
+.tracker-table .today-column {
+  background-color: rgba(54, 207, 195, .1);
+  box-shadow: inset 0 2px rgba(54, 207, 195, .65);
+}
+.tracker-table input[type=checkbox] { accent-color: var(--palette-cyan); transition: background-color .2s, border-color .2s; }
+.tracker-table input[type=checkbox]:checked {
+  background: var(--palette-cyan);
+  border-color: var(--palette-cyan);
+  box-shadow: none;
+}
+
+.spatial-deck .stage-scroll-cue { color: var(--palette-mist); }
+.app footer { border-color: rgba(145, 160, 178, .12); }
+
+@media (max-width: 767px) {
+  .music-orbit-card .soundscape-art { height: 20px; }
+  .tracker-table th, .tracker-table td { padding: 7px 6px; }
+  .module-chip { background: rgba(16, 26, 42, .82); }
+  .module-workspace { background: #080b13; }
+  .music-chapter-label { top: 46px; font-size: 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-orbit-card--active { animation: none; }
+  .bar-track i { transition: none; }
+}
+
+/* The corridor's scroll progress drives a restrained change in the sky. */
+.spatial-deck > .deck-scene .spiderman-stage {
+  background: radial-gradient(ellipse at 50% 44%,
+    color-mix(in srgb, #101a2a, #26364b calc(var(--zone-progress, 0) * 42%)),
+    #080b13 58%, #080b13 100%);
+}
+.deck-sticky .beat-overview { transition: none; }
+.deck-hero.is-landing .beat-overview {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.music-orbit-card { transition: translate .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.music-orbit-card:hover, .music-orbit-card:focus-visible { translate: 0 -3px; }
+.chart-waiting .bar-track i { transform: scaleY(0); transform-origin: bottom; }
+.chart-revealed .bar-track i {
+  transform-origin: bottom;
+  animation: chart-rise .65s cubic-bezier(.2,.7,.25,1) both;
+}
+.chart-waiting .donut-fill { opacity: 0; }
+.chart-revealed .donut-fill { animation: ring-appear .7s ease both; }
+@keyframes chart-rise { from { transform: scaleY(0); opacity: .45; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes ring-appear { from { opacity: 0; } to { opacity: 1; } }
+.tracker-table input[type=checkbox]:checked::after { animation: check-appear .18s ease-out; }
+@keyframes check-appear { from { opacity: 0; transform: scale(.75); } to { opacity: 1; transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-sticky .beat-overview, .music-orbit-card { transition: none; }
+  .music-orbit-card:hover, .music-orbit-card:focus-visible { translate: none; }
+  .chart-waiting .bar-track i, .chart-revealed .bar-track i { transform: none; animation: none; }
+  .chart-waiting .donut-fill { opacity: 1; }
+  .chart-revealed .donut-fill, .tracker-table input[type=checkbox]:checked::after { animation: none; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .app:not(.still) .spotlight-surface {
+    background-image: radial-gradient(ellipse 145px 105px at var(--spotlight-x, 50%) var(--spotlight-y, 50%),
+      rgba(145, 160, 178, .12), rgba(54, 207, 195, .035) 50%, transparent 78%);
+  }
+  .music-orbit-card--playing .soundscape-art {
+    animation: soundscape-breathe 3.2s ease-in-out infinite;
+  }
+}
+@keyframes soundscape-breathe {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.12); }
+}
+.habit-progress-track i {
+  transition: width .48s cubic-bezier(.22,.75,.28,1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .habit-progress-track i { transition: none; }
+}

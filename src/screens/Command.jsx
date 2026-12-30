@@ -1,4 +1,4 @@
-import React, {useState,useEffect} from 'react'
+import React, {useState,useEffect,useMemo} from 'react'
 import {Panel,Wave,Gauge,Nodes,Heatmap,Count} from '../components/Instrument'
 import {dateKey,daysInMonth} from '../data/seed'
 import {NextActions} from '../components/NextActions'
@@ -6,7 +6,9 @@ import availableMusic from 'virtual:music-inventory'
 import {ProgressDeck} from '../components/ProgressDeck'
 import '../styles/command-deck.css'
 import {useCommandChoreography} from '../hooks/useCommandChoreography'
-import {useHabits} from '../hooks/useHabits'
+import {useHabitsDb} from '../hooks/useHabitsDb'
+import {useStoredPreference} from '../hooks/useStoredPreference'
+import {getHabitMetrics} from '../data/habitMetrics'
 const SpidermanCenterpiece3D=React.lazy(()=>import('../components/SpidermanCenterpiece3D').then(m=>({default:m.SpidermanCenterpiece3D})))
 function useFocusClock(minutes,onRecord) {
   const [duration,setDuration]=useState(minutes),[left,setLeft]=useState(minutes*60),[running,setRunning]=useState(false)
@@ -89,62 +91,79 @@ export function Command({data,update,route,go}) {
     else if(!inspector&&d.open)d.close()
   },[inspector])
   const [habitForm,setHabitForm]=useState(null),[habitError,setHabitError]=useState(''),[undoSnapshot,setUndoSnapshot]=useState(null),[wellDay,setWellDay]=useState(''),[scheduleText,setScheduleText]=useState(''),[scheduleEdit,setScheduleEdit]=useState(-1),[manual,setManual]=useState(false),[manualMinutes,setManualMinutes]=useState(25)
-  const recordFocus=n=>{
-    const date=dateKey(),focusHabit=data.habits.find(h=>h.id==='focus')
-    const wasCompleted=!!focusHabit&&data.edits[date+'_'+focusHabit.id]?.status==='Completed'
-    update(d=>{d.focus.push({date,minutes:n});if(focusHabit)d.edits[date+'_'+focusHabit.id]={status:'Completed',note:n+' focus minutes'}})
-    if(focusHabit&&!wasCompleted)setCompletion(value=>value+1)
-  }
-  const clock=useFocusClock(data.settings.focusMinutes,recordFocus)
-  const focusRunning=clock.running
-  const [month,setMonth]=useState(dateKey().slice(0,7)),[edit,setEdit]=useState(null),[weekday,setWeekday]=useState((new Date().getDay()+6)%7)
+  const [month,setMonth]=useStoredPreference('chronos_tracker_month_v1',()=>dateKey().slice(0,7),
+    value=>typeof value==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(value))
+  const [edit,setEdit]=useState(null),[weekday,setWeekday]=useState((new Date().getDay()+6)%7)
   useEffect(()=>{
     const d=habitDialog.current
     if(habitForm&&!d.open)d.showModal()
     else if(!habitForm&&d.open)d.close()
   },[habitForm])
-  const habitStore=useHabits({data,update,month})
-  const {habits,activeHabits,metrics,saveHabit,toggleDate,removeHabit,restoreHabit}=habitStore
-  const rings=React.useMemo(()=>metrics.rows.map(h=>({...h,days:Object.fromEntries(Array.from({length:31},(_,i)=>[i+1,data.edits[month+'-'+String(i+1).padStart(2,'0')+'_'+h.id]?.status]))})),[metrics.rows,data.edits,month])
-  const selected=edit&&data.habits.find(h=>h.id===edit.id)
-  const key=edit&&month+'-'+String(edit.day).padStart(2,'0')+'_'+edit.id
-  const entry=key&&data.edits[key]
-  const saveEdit=(status,note)=>{
-    if(status==='Completed'&&entry?.status!=='Completed')setCompletion(n=>n+1)
-    update(d=>{d.edits[key]={status,note}})
-  }
-  const book=data.books.find(b=>b.status==='Reading')
-  const pct=book?Math.round(book.pages/book.total*100):0
-  const focus=Array.from({length:7},(_,i)=>{
+  const habitStore=useHabitsDb({month})
+  const {habits,activeHabits,logs,loading,error,saveHabit,toggleDate,removeHabit,restoreHabit,recordFocus,fetchFocusTelemetry}=habitStore
+
+  // Initial focus data from local storage for immediate render
+  const initialFocus=Array.from({length:7},(_,i)=>{
     const date=dateKey(new Date(Date.now()-(6-i)*86400000))
     return {date,minutes:data.focus.filter(f=>f.date===date).reduce((n,f)=>n+f.minutes,0)}
   })
+  const [focusTelemetry,setFocusTelemetry]=useState(initialFocus)
+  useEffect(()=>{
+    fetchFocusTelemetry().then(setFocusTelemetry)
+  },[fetchFocusTelemetry])
+
+  const logFocus=n=>{
+    recordFocus(n).then(()=>{
+      fetchFocusTelemetry().then(setFocusTelemetry)
+      setCompletion(value=>value+1)
+    })
+  }
+  const clock=useFocusClock(data.settings.focusMinutes,logFocus)
+  const focusRunning=clock.running
+
+  // Compute metrics from DB data
+  const metrics=useMemo(()=>getHabitMetrics(activeHabits,logs,month),[activeHabits,logs,month])
+
+  const rings=React.useMemo(()=>metrics.rows.map(h=>({...h,days:Object.fromEntries(Array.from({length:31},(_,i)=>[i+1,logs[month+'-'+String(i+1).padStart(2,'0')+'_'+h.id]?.status]))})),[metrics.rows,logs,month])
+  const selected=edit&&habits.find(h=>h.id===edit.id)
+  const key=edit&&month+'-'+String(edit.day).padStart(2,'0')+'_'+edit.id
+  const entry=key&&logs[key]
+  const saveEdit=(status,note)=>{
+    const date=month+'-'+String(edit.day).padStart(2,'0')
+    const wantCompleted=status==='Completed'
+    const isCompleted=entry?.status==='Completed'
+    if(wantCompleted&&!isCompleted){toggleDate(edit.id,date);setCompletion(n=>n+1)}
+    else if(!wantCompleted&&isCompleted)toggleDate(edit.id,date)
+  }
+  const book=data.books.find(b=>b.status==='Reading')
+  const pct=book?Math.round(book.pages/book.total*100):0
+
+  const focus=focusTelemetry
   const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
-  const quotes=React.useMemo(()=>data.principles.filter(p=>p.pinned).map(p=>p.text),[data.principles])
   const today=dateKey(),todayIndex=(new Date().getDay()+6)%7
-  const streak=React.useMemo(()=>getActiveStreak(activeHabits,data.edits),[activeHabits,data.edits,today])
+  const streak=React.useMemo(()=>getActiveStreak(activeHabits,logs),[activeHabits,logs,today])
   const wellnessCount=['Sleep','Nutrition','Energy','Activity'].filter(k=>data.wellness?.[today]?.[k]!=null).length
   const totalFocus=focus.reduce((n,f)=>n+f.minutes,0)
   const shiftMonth=n=>{const [y,m]=month.split('-').map(Number);setMonth(dateKey(new Date(y,m-1+n,1)).slice(0,7));setEdit(null);setInspector(null)}
   const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'})
   const openNewHabit=()=>{setHabitError('');setHabitForm({name:'',target:30,unit:'min',category:'custom',targetDaysPerWeek:7,color:'#4ecdc4',createdAt:today})}
-  const deleteSelectedHabit=()=>{
-    const snapshot=removeHabit(habitForm.deleteId)
+  const deleteSelectedHabit=async()=>{
+    const snapshot=await removeHabit(habitForm.deleteId)
     setUndoSnapshot(snapshot)
     setHabitForm(null)
   }
-  const saveSelectedHabit=event=>{
+  const saveSelectedHabit=async event=>{
     event.preventDefault()
-    const result=saveHabit(habitForm)
+    const result=await saveHabit(habitForm)
     if(result.error){setHabitError(result.error);return}
     setHabitForm(null);setHabitError('')
   }
   const toggleDay=React.useCallback((id,dateOrDay)=>{
     const date=typeof dateOrDay==='number'?month+'-'+String(dateOrDay).padStart(2,'0'):dateOrDay
-    const wasCompleted=data.edits[date+'_'+id]?.status==='Completed'
+    const wasCompleted=logs[date+'_'+id]?.status==='Completed'
     toggleDate(id,date)
     if(!wasCompleted)setCompletion(n=>n+1)
-  },[data.edits,toggleDate,month])
+  },[logs,toggleDate,month])
   const toggleTimer=React.useRef(clock.toggle)
   toggleTimer.current=clock.toggle
   useEffect(()=>{
@@ -172,8 +191,8 @@ export function Command({data,update,route,go}) {
     <div className="deck-sticky">
     <div className="beat-overview">
     <div className="stage-title">
-      <span>PERSONAL OPERATING SYSTEM</span>
-      <h2>Chronos Atlas</h2>
+      <span>CHAPTER 01 / BROKEN</span>
+      <h2>The Burden</h2>
       <p>Command Centre</p>
     </div>
     <div className="stage-calibration" aria-hidden="true">
@@ -229,7 +248,7 @@ export function Command({data,update,route,go}) {
     <section className="archive-lower-deck habit-inspector-body" id="habits-rankings" aria-label="Habits and rankings">
       <header className="lower-deck-heading"><h2>Habits &amp; Rankings</h2><button onClick={()=>scrollToDeck('command-stage')}>↑ Back to Stage</button></header>
 
-      <ProgressDeck habits={activeHabits} edits={data.edits} month={month} shiftMonth={shiftMonth} onToday={()=>setMonth(today.slice(0,7))}
+      <ProgressDeck habits={activeHabits} edits={logs} month={month} shiftMonth={shiftMonth} onToday={()=>setMonth(today.slice(0,7))}
         onToggle={toggleDay} onNew={openNewHabit}
         onEdit={row=>{setHabitError('');setHabitForm({...habits.find(h=>h.id===row.id)})}}
         onDelete={row=>{setHabitError('');setHabitForm({deleteId:row.id,name:row.name})}}
@@ -248,7 +267,7 @@ export function Command({data,update,route,go}) {
           {habitError&&<p className="habit-form-error" role="alert">{habitError}</p>}<div className="habit-form-actions"><button type="button" onClick={()=>setHabitForm(null)}>Cancel</button><button type="submit" className="btn-amber">{habitForm.id?'Save Changes':'Create Habit'}</button></div>
         </form>)}
       </dialog>
-      {undoSnapshot&&<div className="habit-undo-toast" role="status">Habit removed <button onClick={()=>{restoreHabit(undoSnapshot);setUndoSnapshot(null)}}>Undo</button><button aria-label="Dismiss" onClick={()=>setUndoSnapshot(null)}>×</button></div>}
     </section>
+    {undoSnapshot&&<div className="habit-undo-toast" role="status">Habit removed <button onClick={()=>{restoreHabit(undoSnapshot);setUndoSnapshot(null)}}>Undo</button><button aria-label="Dismiss" onClick={()=>setUndoSnapshot(null)}>×</button></div>}
   </div>
 }

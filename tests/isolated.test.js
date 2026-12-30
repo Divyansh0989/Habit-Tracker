@@ -22,12 +22,11 @@ test('isolated storage export, reset, and import preserve every field',()=>{
   } finally {delete globalThis.localStorage}
 })
 
-test('all five routes render blank data without invalid SVG numbers',async()=>{
+test('remaining routes render blank data without invalid SVG numbers',async()=>{
   const server=await createServer({server:{middlewareMode:true},appType:'custom'})
   try {
     for(const [file,name,route] of [
-      ['Command','Command','/'],['Reading','Reading','/reading'],
-      ['Diary','Diary','/diary'],['Vault','Vault','/vault'],['Settings','Settings','/settings']
+      ['Command','Command','/'],['Reading','Reading','/reading']
     ]){
       const mod=await server.ssrLoadModule('/src/screens/'+file+'.jsx')
       const html=renderToStaticMarkup(React.createElement(mod[name],{data:blankData(),route,update:()=>{},go:()=>{}}))

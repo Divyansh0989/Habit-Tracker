@@ -1,5 +1,5 @@
 /* Sticky command stage */
-.deck-hero{height:300vh;min-height:0;padding:0}
+.deck-hero{height:300vh;min-height:0;padding:0;overflow-x:hidden}
 .deck-sticky{position:sticky;top:0;height:100dvh;overflow:hidden;background:#06080b;isolation:isolate}
 .deck-sticky .deck-scene{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:var(--stage-fade,1);z-index:0}
 .deck-sticky .deck-scene .stage-canvas-wrap{opacity:1;pointer-events:auto;visibility:visible}
@@ -7,6 +7,15 @@
 .deck-sticky .beat-overview{z-index:3;opacity:var(--overview-fade,1)}
 .deck-sticky .beat-overview .telemetry-chip,.deck-sticky .beat-overview .deck-dock{pointer-events:auto;opacity:1}
 .deck-sticky .beat-audio{z-index:4;opacity:var(--audio-fade,0)}
+.spatial-deck .stage-title{bottom:18px;padding:8px 12px 8px 11px}
+.spatial-deck .stage-title h2{margin-top:2px}
+.spatial-deck .stage-title p{margin-top:3px}
+.spatial-deck .deck-dock{bottom:9px;padding:8px 18px;gap:4px}
+.spatial-deck{overflow-x:hidden}
+.deck-sticky .beat-overview{z-index:3}
+.deck-sticky .beat-overview .telemetry-chip,.deck-sticky .beat-overview .deck-dock,.deck-sticky .beat-overview .stage-title{z-index:4}
+.deck-sticky .telemetry-chip.left{left:clamp(24px,4vw,72px)}
+.deck-sticky .telemetry-chip.right{right:clamp(24px,4vw,72px)}
 .deck-sticky .audio-panel{
   position:absolute;top:50%;transform:translateY(-50%);width:clamp(230px,21vw,300px);
   padding:18px;background:rgba(18,25,36,.94);border:1px solid rgba(255,255,255,.16);
@@ -38,6 +47,8 @@
 .memory-list button>span,.memory-list small{font:11px var(--font-mono);color:#9fb0c4}
 .memory-list strong,.memory-list small{display:block}
 @media(max-width:767px){
+  .spatial-deck .stage-title{bottom:12px}
+  .spatial-deck .deck-dock{bottom:8px;padding:4px 6px}
   .deck-sticky .deck-scene{top:42px;height:43%;width:100%}
   .deck-sticky .deck-hero,.deck-hero{height:300vh}
   .deck-sticky .stage-title{position:absolute;left:10px;top:48px;bottom:auto;margin:0;padding:5px 7px;max-width:145px}
@@ -73,4 +84,13 @@
 
 @media(max-width:767px){
   .deck-sticky .deck-scene{height:calc(65% - 42px)}
+}
+
+/* Keep the sticky stage in the document scroll flow without an overflow
+   ancestor. Two viewport lengths leave room for the audio beat and its
+   overlapping handoff to the progress content. */
+.spatial-deck { overflow-x:clip; overflow-y:visible }
+.spatial-deck > #command-stage.deck-hero { height:200dvh !important; min-height:0; overflow:visible }
+@media(min-width:1024px) {
+  .spatial-deck > .archive-lower-deck { margin-top:0; padding-top:24px }
 }

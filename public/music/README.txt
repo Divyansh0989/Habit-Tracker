@@ -1,1 +1,3 @@
-Drop your own MP3 files here as track-1.mp3 through track-5.mp3.
+"Case Three: The government wants to take a citizen's house to build a highway, but offers less money than it's worth. Our ruling: Under the Private Property Act, the government can only take the land if they follow the law and pay the full market price. Until then, the project must stop.
+
+In conclusion, Libertania balances freedom with responsibility. Our Legislature makes fair laws, our Executive enforces them properly, and our Judiciary protects citizens' rights when problems arise. Thank you."

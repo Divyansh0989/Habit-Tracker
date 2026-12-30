@@ -266,7 +266,7 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
     </mesh>
     <mesh position={[0, 0.25, -1.86]}>
       <planeGeometry args={[6.2, 6.8]} />
-      <meshBasicMaterial map={halftone} transparent opacity={0.64} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+      <meshBasicMaterial map={halftone} transparent opacity={0.10} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
     </mesh>
     <group ref={el => { beams.current[0] = el }} position={[-4.25, 4.1, -5.7]}>
       <mesh position={[0, -3.2, 0]}>
@@ -292,22 +292,8 @@ export function StageSurroundings({ halo, reduced, pointer }: Props) {
       <lineSegments geometry={geometry.ticks}><lineBasicMaterial color="#4ECDC4" transparent opacity={0.32} depthWrite={false} /></lineSegments>
     </group>
     <lineSegments geometry={atmosphere.webGeometry} frustumCulled={false}>
-      <lineBasicMaterial color="#B8C7D3" transparent opacity={0.15} depthWrite={false} />
+      <lineBasicMaterial color="#B8C7D3" transparent opacity={0.11} depthWrite={false} />
     </lineSegments>
-    <group position={[0, 1.9, -1.55]}>
-      <lineSegments geometry={atmosphere.verticalWebGeometry} frustumCulled={false}>
-        <lineBasicMaterial color="#B9D4E0" transparent opacity={0.34} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </lineSegments>
-      <lineSegments geometry={atmosphere.accentGeometry}>
-        <lineBasicMaterial color="#D85A68" transparent opacity={0.31} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </lineSegments>
-      <lineSegments geometry={atmosphere.verticalWebGeometry} position={[0.025, 0, -0.012]}>
-        <lineBasicMaterial ref={glitchCyan} color="#52D9E7" transparent opacity={0.08} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </lineSegments>
-      <lineSegments geometry={atmosphere.verticalWebGeometry} position={[-0.025, 0, -0.012]}>
-        <lineBasicMaterial ref={glitchRed} color="#EF5364" transparent opacity={0.08} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </lineSegments>
-    </group>
     {[
       { x: -2.65, y: 1.65, z: -0.85, tilt: -0.12 }, { x: 2.65, y: 1.45, z: -1.1, tilt: 0.1 },
       { x: -2.7, y: 0.55, z: -1.0, tilt: 0.08 }, { x: 2.72, y: 0.35, z: -1.2, tilt: -0.1 },

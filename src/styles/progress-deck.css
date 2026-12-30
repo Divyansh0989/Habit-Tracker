@@ -40,12 +40,6 @@
 .tracker-table .sticky-habit{position:sticky;left:0;z-index:1;background:#101720;text-align:left;min-width:155px;max-width:210px}
 .tracker-row-actions{display:inline-flex;gap:3px;opacity:.55;margin-left:5px}
 .tracker-row-actions button{padding:2px 5px}
-.tracker-table input[type=checkbox]{
-  appearance:none;display:block;width:22px;height:22px;margin:auto;cursor:pointer;
-  border:1px solid rgba(255,255,255,.22);background:#141b24;border-radius:3px
-}
-.tracker-table input[type=checkbox]:checked{background:#4ecdc4;border-color:#4ecdc4;box-shadow:0 0 7px rgba(78,205,196,.25)}
-.tracker-table input[type=checkbox]:checked:after{content:'✓';color:#061011;font-weight:700;display:grid;place-items:center;height:100%}
 .tracker-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tracker-controls span{font:500 12px var(--font-mono)}
 @media(max-width:850px){.progress-top{grid-template-columns:1fr 1fr}.progress-top>.progress-panel:first-child{grid-column:1/-1}}

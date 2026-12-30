@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { readRhythmPulse } from '../data/audioRhythm'
 
 // Seeded decoration keeps the skyline and initial rain stable across mounts.
 function makeNoise(seed: number) {
@@ -10,30 +11,33 @@ function makeNoise(seed: number) {
   }
 }
 
-export function RainSystem3D({ reduced }: { reduced: boolean }) {
+function RainLayer({ reduced, foreground }: { reduced: boolean; foreground: boolean }) {
   const material = useRef<THREE.LineBasicMaterial>(null)
   const rainSelected = useRef(false)
   const intensity = useRef(0)
   const invalidate = useThree(s => s.invalidate)
   const rain = useMemo(() => {
-    const random = makeNoise(7123)
-    const count = 450
+    const random = makeNoise(foreground ? 9157 : 7123)
+    const count = foreground ? 140 : 580
     const positions = new Float32Array(count * 6)
     const speeds = new Float32Array(count)
     for (let i = 0; i < count; i++) {
       const a = random() * Math.PI * 2, r = Math.sqrt(random())
-      const x = Math.cos(a) * r * 9, z = -1 + Math.sin(a) * r * 5
+      const radius = foreground ? 8 : 17
+      const x = Math.cos(a) * r * radius
+      const z = Math.sin(a) * r * radius
       const y = -2.5 + random() * 9.5
       const k = i * 6
-      positions.set([x, y, z, x - 0.04, y - 0.42, z], k)
-      speeds[i] = 3.5 + random() * 3
+      const length = foreground ? 0.32 : 0.42
+      positions.set([x, y, z, x - length * 0.095, y - length, z], k)
+      speeds[i] = foreground ? 4.1 + random() * 2 : 1.8 + random() * 1.5
     }
     const geometry = new THREE.BufferGeometry()
     const position = new THREE.BufferAttribute(positions, 3)
     position.setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('position', position)
     return { geometry, position, positions, speeds }
-  }, [])
+  }, [foreground])
   useEffect(() => () => rain.geometry.dispose(), [rain])
   useEffect(() => {
     const select = (event: Event) => {
@@ -47,26 +51,46 @@ export function RainSystem3D({ reduced }: { reduced: boolean }) {
   useFrame((_, delta) => {
     intensity.current = reduced ? Number(rainSelected.current)
       : THREE.MathUtils.damp(intensity.current, Number(rainSelected.current), 4, delta)
-    if (material.current) material.current.opacity = 0.11 + intensity.current * 0.07
+    const pulse = reduced ? 0 : (readRhythmPulse() ?? 0)
+    if (material.current) material.current.opacity = foreground
+      ? 0.055 + intensity.current * 0.015 + pulse * 0.01
+      : 0.15 + intensity.current * 0.04 + pulse * 0.02
     if (reduced) return
     const dt = Math.min(delta, 0.05)
     for (let i = 0; i < rain.speeds.length; i++) {
       const k = i * 6
       const fall = rain.speeds[i] * dt
       let y = rain.positions[k + 1] - fall
-      if (y < -2.5) y = 7 - ((-2.5 - y) % 9.5)
-      const x = rain.positions[k] - fall * (0.04 / 0.42)
-      const wrappedX = x < -9 ? x + 18 : x
-      rain.positions[k] = wrappedX
+      let x = rain.positions[k] - fall * (0.04 / 0.42)
+      let z = rain.positions[k + 2]
+      if (y < -2.5) {
+        y = 7 - ((-2.5 - y) % 9.5)
+        // Recycle each streak around the full rooftop instead of piling up at an edge.
+        const angle = 2.3999632297
+        const nextX = x * Math.cos(angle) - z * Math.sin(angle)
+        z = x * Math.sin(angle) + z * Math.cos(angle)
+        x = nextX
+      }
+      rain.positions[k] = x
       rain.positions[k + 1] = y
-      rain.positions[k + 3] = wrappedX - 0.04 - intensity.current * 0.01
-      rain.positions[k + 4] = y - 0.42
+      rain.positions[k + 2] = z
+      const length = foreground ? 0.32 : 0.42
+      rain.positions[k + 3] = x - length * 0.095 - intensity.current * 0.01
+      rain.positions[k + 4] = y - length
+      rain.positions[k + 5] = z
     }
     rain.position.needsUpdate = true
   })
   return <lineSegments geometry={rain.geometry} frustumCulled={false}>
-    <lineBasicMaterial ref={material} color="#A8D8EA" transparent opacity={0.11} depthWrite={false} />
+    <lineBasicMaterial ref={material} color="#E2E8F0" transparent opacity={foreground ? 0.055 : 0.15} depthWrite={false} />
   </lineSegments>
+}
+
+export function RainSystem3D({ reduced }: { reduced: boolean }) {
+  return <>
+    <RainLayer reduced={reduced} foreground={false} />
+    <RainLayer reduced={reduced} foreground />
+  </>
 }
 
 export function DaisRainRipples({ reduced, planeOffset = 0.008 }: { reduced: boolean; planeOffset?: number }) {
@@ -199,15 +223,15 @@ export function NightSkyline() {
   })
   return <>
     <instancedMesh ref={buildings} geometry={buildingGeometry} args={[undefined, undefined, city.blocks.length]} frustumCulled={false}>
-      <meshBasicMaterial vertexColors transparent opacity={0.75} depthWrite={false} fog={false} />
+      <meshBasicMaterial vertexColors transparent opacity={0.58} depthWrite={false} fog={false} />
     </instancedMesh>
     <instancedMesh ref={windows} args={[undefined, undefined, city.lights.length]} frustumCulled={false}>
       <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial color="white" transparent opacity={0.35} depthWrite={false} fog={false} />
+      <meshBasicMaterial color="white" transparent opacity={0.25} depthWrite={false} fog={false} />
     </instancedMesh>
     <instancedMesh ref={beacons} args={[undefined, undefined, city.beacons.length]} frustumCulled={false}>
       <sphereGeometry args={[0.045, 6, 4]} />
-      <meshBasicMaterial vertexColors transparent opacity={0.72} depthWrite={false} fog={false} />
+      <meshBasicMaterial vertexColors transparent opacity={0.52} depthWrite={false} fog={false} />
     </instancedMesh>
   </>
 }

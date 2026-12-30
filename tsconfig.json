@@ -11,5 +11,5 @@
     "noEmit": true,
     "allowJs": true
   },
-  "include": ["src/**/*.tsx"]
+  "include": ["src/**/*.tsx", "src/**/*.ts"]
 }

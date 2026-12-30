@@ -1,0 +1,101 @@
+.spatial-deck .tracker-dock,.spatial-deck .habit-crud-dialog,.spatial-deck .habit-undo-toast {
+  pointer-events:auto;
+}
+.tracker-dock {
+  background:rgba(8,11,19,.75);
+  border:1px solid rgba(232,237,243,.1);
+  border-radius:16px;
+  backdrop-filter:blur(20px);
+  box-shadow:0 12px 32px rgba(0,0,0,.16);
+  gap:12px;
+}
+.tracker-dock .tracker-dock-table {
+  background:transparent; border:0; border-radius:0;
+}
+.tracker-dock .tracker-table { min-width:760px; border-collapse:separate; border-spacing:0 }
+.tracker-dock .tracker-table th,.tracker-dock .tracker-table td {
+  border:0; border-bottom:1px solid rgba(232,237,243,.05);
+  padding:4px 5px; text-align:center;
+}
+.tracker-dock .tracker-table tbody tr:last-child>* { border-bottom:0 }
+.tracker-dock .tracker-table thead th {
+  position:relative; background:rgba(16,26,42,.45); color:#91a0b2; font:500 11px var(--font-mono);
+}
+.tracker-dock .tracker-table .sticky-habit {
+  position:sticky; left:0; z-index:2; width:210px; min-width:210px; max-width:230px;
+  padding:6px 12px; text-align:left; background:#0d1420;
+  box-shadow:1px 0 rgba(232,237,243,.06);
+}
+.tracker-dock .tracker-table tbody .sticky-habit { height:58px; box-sizing:border-box }
+.tracker-dock .tracker-table .today-column {
+  color:#baf5ef; background:rgba(54,207,195,.06);
+  box-shadow:inset 1px 0 rgba(54,207,195,.12),inset -1px 0 rgba(54,207,195,.12);
+}
+.tracker-dock .tracker-table thead tr:last-child .today-column::after {
+  content:""; position:absolute; bottom:2px; left:50%; width:4px; height:4px;
+  transform:translateX(-50%); border-radius:50%; background:#36cfc3;
+}
+.tracker-habit-heading { display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0 }
+.tracker-dock .tracker-habit-name {
+  min-width:0; max-width:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font:600 13px/1.25 var(--font-ui); color:#e8edf3;
+}
+.tracker-dock .tracker-habit-meta {
+  display:block; margin:3px 0 5px; color:#91a0b2; white-space:nowrap;
+  font:500 10px/1.2 var(--font-mono); font-variant-numeric:tabular-nums;
+}
+.tracker-dock .sticky-habit .habit-progress-track { height:2px; min-width:0; background:rgba(232,237,243,.09) }
+.tracker-dock .sticky-habit .habit-progress-track i { background:#36a79f }
+.tracker-dock .tracker-row-actions {
+  display:inline-flex; flex-shrink:0; gap:2px; margin:0; opacity:0; transition:opacity .16s ease;
+}
+.tracker-dock tr:hover .tracker-row-actions,.tracker-dock tr:focus-within .tracker-row-actions { opacity:1 }
+.tracker-dock .tracker-row-actions button {
+  padding:2px 4px; border:0; border-radius:4px; background:transparent;
+  color:#91a0b2; font:500 10px/1.3 var(--font-ui);
+}
+.tracker-dock .tracker-row-actions button:hover { background:rgba(232,237,243,.08); color:#e8edf3 }
+.tracker-check {
+  position:relative; display:inline-grid; place-items:center;
+  width:30px; height:30px; vertical-align:middle; cursor:pointer;
+}
+.tracker-dock .tracker-check input[type=checkbox] {
+  position:absolute; inset:0; width:100%; height:100%; margin:0;
+  opacity:0; cursor:inherit; z-index:1;
+}
+.tracker-check:has(input:disabled) { cursor:not-allowed }
+.tracker-check>span {
+  display:grid; place-items:center; width:21px; height:21px; box-sizing:border-box;
+  border:1px solid rgba(232,237,243,.09); border-radius:5px;
+  background:rgba(232,237,243,.025); color:#36cfc3;
+  transition:background-color .18s ease,border-color .18s ease;
+}
+.tracker-check svg { width:13px; height:13px; display:block; opacity:0; transform:scale(.85); transition:opacity .15s ease,transform .2s ease }
+.tracker-check input:checked+span { background:rgba(54,207,195,.12); border-color:rgba(54,207,195,.42) }
+.tracker-check input:checked+span svg { opacity:1; transform:scale(1); animation:tracker-check-in .2s ease-out }
+.tracker-check:hover input:not(:disabled)+span { border-color:rgba(232,237,243,.3) }
+.tracker-check:hover input:checked+span,.today-column .tracker-check input:checked+span {
+  background:#36cfc3; border-color:#36cfc3; color:#080b13;
+}
+.tracker-check input:focus-visible+span { outline:2px solid #e8edf3; outline-offset:3px }
+.tracker-check input:disabled+span { opacity:.55 }
+@keyframes tracker-check-in { from { transform:scale(.8) } to { transform:scale(1) } }
+.tracker-dock .tracker-today-summary {
+  padding:8px 4px 12px; border-bottom:1px solid rgba(232,237,243,.05);
+}
+.tracker-today-summary .habit-progress-track { height:4px }
+.tracker-today-summary .habit-progress-track i {
+  background:#36cfc3; transition:width .45s cubic-bezier(.22,1.15,.36,1);
+}
+@media (hover:none) {
+  .tracker-dock .tracker-row-actions { opacity:1 }
+}
+@media (max-width:760px) {
+  .tracker-dock .tracker-table .sticky-habit { min-width:175px; width:175px; max-width:175px; padding:6px 8px }
+  .tracker-dock .tracker-habit-meta { font-size:9px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .tracker-check input:checked+span svg { animation:none }
+  .tracker-check>span,.tracker-check svg,.tracker-dock .tracker-row-actions,
+  .tracker-today-summary .habit-progress-track i { transition:none }
+}

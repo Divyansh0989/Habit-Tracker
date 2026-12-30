@@ -12,21 +12,21 @@ function musicInventory() {
     name: 'music-inventory',
     resolveId(source) { if (source === 'virtual:music-inventory') return id },
     load(source) {
-      if (source === id) return 'export default ' + JSON.stringify(
+      if (source === id) return 'export const hasAudioAnalysis = ' + existsSync(resolve(dir, 'audio-analysis.json')) + '; export default ' + JSON.stringify(
         existsSync(dir) ? readdirSync(dir).filter(name => name.toLowerCase().endsWith('.mp3')).map(name => '/music/' + name) : []
       )
     },
     configureServer(server) {
       const changed = file => {
-        if (resolve(file).startsWith(dir) && file.toLowerCase().endsWith('.mp3')) {
+        if (resolve(file).startsWith(dir) && (file.toLowerCase().endsWith('.mp3') || resolve(file) === resolve(dir, 'audio-analysis.json'))) {
           const module = server.moduleGraph.getModuleById(id)
           if (module) server.moduleGraph.invalidateModule(module)
           server.ws.send({ type: 'full-reload' })
         }
       }
       server.watcher.add(dir)
-      server.watcher.on('add', changed).on('unlink', changed)
-      server.httpServer?.once('close', () => { server.watcher.off('add', changed); server.watcher.off('unlink', changed) })
+      server.watcher.on('add', changed).on('unlink', changed).on('change', changed)
+      server.httpServer?.once('close', () => { server.watcher.off('add', changed); server.watcher.off('unlink', changed); server.watcher.off('change', changed) })
     },
   }
 }

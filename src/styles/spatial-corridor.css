@@ -70,13 +70,13 @@
  background:rgba(12,18,28,.82);border:1px solid rgba(159,176,196,.25);
  border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.1)
 }
-.music-orbit-card{position:absolute;z-index:1;width:min(200px,calc(100vw - 56px));padding:10px 12px 13px;text-align:left;display:grid;gap:4px;overflow:hidden;opacity:1;background:rgba(8,12,18,.78);backdrop-filter:blur(10px);border-color:rgba(255,255,255,.14);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s ease,box-shadow .22s ease,background .22s ease}
-.music-orbit-card:nth-child(1),.music-orbit-card:nth-child(2),.music-orbit-card:nth-child(5){left:auto;right:28px}
+.music-orbit-card{position:absolute;z-index:1;width:min(200px,calc(100% - 48px));padding:10px 12px 13px;text-align:left;display:grid;gap:4px;overflow:hidden;opacity:1;background:rgba(8,12,18,.78);backdrop-filter:blur(10px);border-color:rgba(255,255,255,.14);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s ease,box-shadow .22s ease,background .22s ease}
+.music-orbit-card:nth-child(1),.music-orbit-card:nth-child(2),.music-orbit-card:nth-child(5){left:auto;right:clamp(24px,2.2vw,36px)}
 .music-orbit-card:nth-child(1){top:15%}
 .music-orbit-card:nth-child(2){top:39%}
 .music-orbit-card:nth-child(5){top:63%}
-.music-orbit-card:nth-child(3){left:28px;top:29%}
-.music-orbit-card:nth-child(4){left:28px;top:55%}
+.music-orbit-card:nth-child(3){left:clamp(24px,2.2vw,36px);top:29%}
+.music-orbit-card:nth-child(4){left:clamp(24px,2.2vw,36px);top:55%}
 .music-orbit-card:before{content:'';position:absolute;top:0;left:10%;width:80%;height:1px;background:linear-gradient(90deg,transparent,#4ecdc4,#e5a93c,transparent)}
 .music-orbit-card:after{content:'';position:absolute;inset:-55% auto -55% -70%;width:34%;transform:rotate(18deg) translateX(-160%);background:linear-gradient(90deg,transparent,rgba(200,249,255,.12),transparent);pointer-events:none}
 .music-orbit-card:hover,.music-orbit-card:focus-visible{z-index:2;transform:scale(1.03);border-color:rgba(78,205,196,.86);box-shadow:0 0 26px rgba(78,205,196,.18),inset 0 1px rgba(255,255,255,.16)}
