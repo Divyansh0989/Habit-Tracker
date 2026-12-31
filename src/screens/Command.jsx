@@ -82,12 +82,12 @@ export function Command({data,update,route,go}) {
   const deck=React.useRef(null)
   useCommandChoreography(deck)
   useEffect(()=>{
-    const SAD_TRACK_IDS=new Set([3,5])
+    const SAD_TRACK_INDICES=new Set([2,4]) // 0-based: 2 = Track 03 (Rain Over Queens), 4 = Track 05 (Final Stand)
     const clearSadTimer=()=>{if(sadTimerRef.current){clearTimeout(sadTimerRef.current);sadTimerRef.current=null}}
     const onPlayback=event=>{
       const playing=!!event.detail?.playing
-      const rawTrack=event.detail?.trackNumber??event.detail?.track??(typeof event.detail?.index==='number'?event.detail.index+1:undefined)
-      const isSadTrack=rawTrack==null?false:SAD_TRACK_IDS.has(Number(rawTrack))||/0?3|0?5|rain over queens|final stand/i.test(String(event.detail?.title??''))
+      const trackIndex=typeof event.detail?.trackIndex==='number'?event.detail.trackIndex:-1
+      const isSadTrack=SAD_TRACK_INDICES.has(trackIndex)
       clearSadTimer()
       if(playing&&isSadTrack){
         setIsSadActive(true)
