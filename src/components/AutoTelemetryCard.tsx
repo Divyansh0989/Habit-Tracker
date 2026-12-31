@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 import { useBurdenModules } from '../hooks/useBurdenModules'
-import { dateKey, loadData } from '../data/seed'
+import { dateKey, storageKey } from '../data/seed'
 
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 
@@ -16,7 +16,13 @@ export function AutoTelemetryCard() {
   const { heatDays } = useBurdenModules()
 
   const stats = useMemo(() => {
-    const appData = loadData(globalThis.localStorage)
+    let appData: Record<string, unknown> | null = null
+    try {
+      const raw = globalThis.localStorage?.getItem(storageKey)
+      appData = raw ? JSON.parse(raw) : null
+    } catch {
+      appData = null
+    }
     const today = new Date()
     const last30Keys: string[] = []
     for (let i = 0; i < 30; i++) {
@@ -138,7 +144,7 @@ export function AutoTelemetryCard() {
                 30-DAY CONSISTENCY
               </div>
               <div style={{ font: "600 16px/1.2 'Space Grotesk', sans-serif", color: '#E8EDF3' }}>
-                {stats.consistency30d >= 70 ? 'Holding strong.' : stats.consistency30d >= 40 ? 'Building momentum.' : 'Needs focus.'}
+                {stats.consistency30d === 0 ? 'Just getting started.' : stats.consistency30d >= 70 ? 'Holding strong.' : stats.consistency30d >= 40 ? 'Building momentum.' : 'Needs focus.'}
               </div>
             </div>
           </div>

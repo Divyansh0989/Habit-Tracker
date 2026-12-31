@@ -76,14 +76,34 @@ function scrollToDeck(id) {
 }
 export function Command({data,update,route,go}) {
   const [completion,setCompletion]=useState(0)
-  const [isSongPlaying,setIsSongPlaying]=useState(false)
+  const [isSadActive,setIsSadActive]=useState(false)
+  const sadTimerRef=React.useRef(null)
   const [inspector,setInspector]=useState(null)
   const deck=React.useRef(null)
   useCommandChoreography(deck)
   useEffect(()=>{
-    const onPlayback=event=>setIsSongPlaying(!!event.detail?.playing)
+    const SAD_TRACK_IDS=new Set([3,5])
+    const clearSadTimer=()=>{if(sadTimerRef.current){clearTimeout(sadTimerRef.current);sadTimerRef.current=null}}
+    const onPlayback=event=>{
+      const playing=!!event.detail?.playing
+      const rawTrack=event.detail?.trackNumber??event.detail?.track??(typeof event.detail?.index==='number'?event.detail.index+1:undefined)
+      const isSadTrack=rawTrack==null?false:SAD_TRACK_IDS.has(Number(rawTrack))||/0?3|0?5|rain over queens|final stand/i.test(String(event.detail?.title??''))
+      clearSadTimer()
+      if(playing&&isSadTrack){
+        setIsSadActive(true)
+        sadTimerRef.current=setTimeout(()=>{
+          setIsSadActive(false)
+          sadTimerRef.current=null
+        },10000)
+      }else{
+        setIsSadActive(false)
+      }
+    }
     window.addEventListener('chronos:memory-play-state',onPlayback)
-    return()=>window.removeEventListener('chronos:memory-play-state',onPlayback)
+    return()=>{
+      clearSadTimer()
+      window.removeEventListener('chronos:memory-play-state',onPlayback)
+    }
   },[])
   const dialog=React.useRef(null),habitDialog=React.useRef(null)
   useEffect(()=>{
@@ -187,7 +207,7 @@ export function Command({data,update,route,go}) {
     window.dispatchEvent(new CustomEvent('chronos:chip-focus',{detail:side}))
   }
   return <div className="spatial-deck" ref={deck}>
-    <HeroStage isSongPlaying={isSongPlaying} habitCompleteTrigger={completion}/>
+    <HeroStage isSongPlaying={isSadActive} habitCompleteTrigger={completion}/>
     <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
     <div className="deck-sticky">
     <div className="beat-overview">
