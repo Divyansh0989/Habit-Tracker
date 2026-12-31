@@ -132,7 +132,7 @@ export function FocusAndScheduleDeck() {
           type="text"
           value={quickInput}
           onChange={e => setQuickInput(e.target.value)}
-          placeholder="Type your day in one sentence... e.g. Gym 6pm, Deep work 9am-11am tomorrow"
+          placeholder="Gym 6pm, Study 9am..."
           aria-label="Type your day in one sentence"
         />
         <button

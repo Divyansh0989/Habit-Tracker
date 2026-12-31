@@ -1,5 +1,6 @@
 import React, {useState,useEffect,useMemo} from 'react'
 import {Panel,Wave,Gauge,Nodes,Heatmap,Count} from '../components/Instrument'
+import {WaterGlassWidget} from '../components/WaterGlassWidget'
 import {dateKey,daysInMonth} from '../data/seed'
 import {NextActions} from '../components/NextActions'
 import availableMusic from 'virtual:music-inventory'
@@ -35,7 +36,7 @@ function FocusTimer({clock}) {
     <div className="actions"><button onClick={toggle}>{running?'Pause':'Start'}</button><button onClick={reset}>Reset</button></div>
     <label className="small-field">Minutes <input type="number" min="1" max="180" value={duration} onChange={e=>change(e.target.value)}/></label></div>
 }
-const labels={streak:'Active Streak',focus:'Focus Telemetry',timer:'Focus Timer',wellness:'Wellness Spectrogram',reading:'Reading Progress',schedule:'Weekday Schedule',habits:'Habits & Rankings'}
+const labels={streak:'Active Streak',focus:'Focus Telemetry',timer:'Focus Timer',water:'Hydration // Water',reading:'Reading Progress',schedule:'Weekday Schedule',habits:'Habits & Rankings'}
 
 function getActiveStreak(habits, edits, now = new Date()) {
   const dateAt = offset => {
@@ -190,17 +191,33 @@ export function Command({data,update,route,go}) {
     <section className="deck-hero" id="command-stage" aria-label="Command Centre hero">
     <div className="deck-sticky">
     <div className="beat-overview">
-    <div className="stage-title">
+    <div className="stage-title chamfer-title">
       <span>CHAPTER 01 / BROKEN</span>
-      <h2>The Burden</h2>
-      <p>Command Centre</p>
+      <div className="chamfer-frame">
+        <svg className="chamfer-svg" viewBox="0 0 280 86" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="chamfer-top" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#36CFC3" />
+              <stop offset="100%" stopColor="#7C5CFF" />
+            </linearGradient>
+            <linearGradient id="chamfer-bot" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#36CFC3" />
+              <stop offset="55%" stopColor="#D6A65D" />
+              <stop offset="100%" stopColor="#FF5A5F" />
+            </linearGradient>
+          </defs>
+          <path d="M 18 2 L 266 2 L 278 14 L 278 36" fill="none" stroke="url(#chamfer-top)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M 2 50 L 2 72 L 14 84 L 210 84" fill="none" stroke="url(#chamfer-bot)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <h2>The<br/>Burden</h2>
+        <p>Command Centre</p>
+      </div>
     </div>
     <div className="stage-calibration" aria-hidden="true">
       {['left','right'].map(side=><div className={'calibration-rail '+side} key={side}>
         {[0,25,50,75,100].map(n=><span key={n}>{String(n).padStart(2,'0')}</span>)}
         <i className="calibration-indicator"/>
       </div>)}
-      <div className="stage-status stage-status-sector">SECTOR 01 // COMMAND</div>
       <div className="stage-frame" aria-hidden="true"><i/><i/><i/><i/></div>
     </div>
     <button className="system-quick-nav" onClick={jumpToMusic}><i aria-hidden="true"/> MODE: ORBITAL <span>·</span> AUDIO: {availableMusic.length?'READY':'EMPTY'} <b aria-hidden="true">↗</b></button>
@@ -210,15 +227,44 @@ export function Command({data,update,route,go}) {
     </svg>
     <div className="deck-chips" onPointerOver={e=>focusChip(e.target)} onPointerLeave={()=>focusChip(null)}
       onFocus={e=>focusChip(e.target)} onBlur={e=>focusChip(e.relatedTarget)}>
-      <Chip id="focus" detail={totalFocus+' MIN'} open={setInspector} side="left" active={totalFocus>0}><Spark values={focus.map(f=>f.minutes)}/><small>7 DAY TOTAL</small></Chip>
-      <div className={'telemetry-chip chip-timer left'+(clock.running?' is-live':'')}><button className="chip-main" onClick={()=>setInspector('timer')} aria-haspopup="dialog"><small>{labels.timer}</small><strong>{timeLabel(clock.left)}</strong></button><button className="chip-timer-toggle" onClick={clock.toggle}>{clock.running?'Pause':'Start'}</button></div>
-      <Chip id="wellness" detail={wellnessCount+'/4 logged'} open={setInspector} side="left" active={wellnessCount>0}><span className="well-dots">{['Sleep','Nutrition','Energy','Activity'].map(k=><i key={k} className={data.wellness?.[today]?.[k]!=null?'lit':''}/>)}</span></Chip>
-      <Chip id="reading" detail={pct+'%'} open={setInspector} side="right" active={!!book}><span className="chip-sub">{book?.title||'No active book'}</span></Chip>
-      <Chip id="streak" detail={streak.days+' DAYS'} open={()=>scrollToDeck('habit-tracker')} side="right" active={streak.days>0}>
-        <span className="streak-dots" aria-label={streak.name+' · last 7 days'}>{streak.recent.map(d=><i key={d.date} title={d.date+(d.completed?' · Completed':' · No completion')} className={d.completed?'lit':''}/>)}</span>
-        <span className="streak-progress-track" aria-label={streak.recent.filter(d=>d.completed).length+' of 7 days active'}><i style={{width:(streak.recent.filter(d=>d.completed).length/7*100)+'%'}}/></span>
+      <Chip id="focus" detail={totalFocus+' MIN'} open={setInspector} side="left" active={totalFocus>0}>
+        <div className="cmd-spark-wrap">
+          <svg className="cmd-spark-bars" viewBox="0 0 112 28" aria-hidden="true">
+            {focus.map((f,i)=>{const max=Math.max(1,...focus.map(x=>x.minutes));const h=f.minutes>0?Math.max(6,Math.round(f.minutes/max*24)):4;return <g key={f.date}><rect x={i*16+2} y="2" width="10" height="22" rx="3" fill="rgba(255,255,255,0.06)"/><rect x={i*16+2} y={24-h} width="10" height={h} rx="3" fill={f.minutes>0?'#36CFC3':'rgba(255,255,255,0.12)'}/></g>})}
+          </svg>
+          <div className="cmd-spark-labels" aria-hidden="true">{['M','T','W','T','F','S','S'].map((d,i)=><span key={i}>{d}</span>)}</div>
+        </div>
+        <small>7 DAY TOTAL</small>
       </Chip>
-      <Chip id="schedule" detail={dayNames[todayIndex].toUpperCase()} open={setInspector} side="right" active={!!data.schedule?.[todayIndex]?.length}><span className="chip-sub">{data.schedule?.[todayIndex]?.length||0} BLOCKS</span></Chip>
+      <div className={'telemetry-chip chip-timer left'+(clock.running?' is-live':'')}>
+        <small>{labels.timer}</small>
+        <div className="cmd-timer-row">
+          <button className="chip-main cmd-timer-face" onClick={()=>setInspector('timer')} aria-haspopup="dialog">
+            <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true" style={{flex:'0 0 auto'}}>
+              <circle cx="26" cy="26" r="21" fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="4"/>
+              <circle cx="26" cy="26" r="21" fill="none" stroke="#36CFC3" strokeWidth="4" strokeLinecap="round" strokeDasharray="131.95" strokeDashoffset={131.95*(1-clock.left/Math.max(1,clock.duration*60))} transform="rotate(-90 26 26)" style={{transition:'stroke-dashoffset 0.3s linear'}}/>
+            </svg>
+            <strong>{timeLabel(clock.left)}</strong>
+          </button>
+          <button className="chip-timer-toggle burden-btn-primary" onClick={clock.toggle}>{clock.running?'Pause':'Start'}</button>
+        </div>
+      </div>
+      <div className="telemetry-chip chip-water left is-active" aria-label="Hydration water intake" style={{ background: 'rgba(10, 14, 23, 0.85)', backdropFilter: 'blur(12px)' }}><small>{labels.water}</small><WaterGlassWidget compact /></div>
+      <Chip id="reading" detail={pct+'%'} open={setInspector} side="right" active={!!book}>
+        <div className="cmd-book-bar" aria-hidden="true"><i style={{width:Math.max(0,pct)+'%'}}/>{pct>0&&<span className="cmd-book-dot" style={{left:Math.max(0,Math.min(100,pct))+'%'}}/>}</div>
+        <span className="chip-sub">{book?`${book.title} · ${book.pages}/${book.total} pages`:'No active book · 0/0 pages'}</span>
+      </Chip>
+      <Chip id="streak" detail={streak.days+' DAYS'} open={()=>scrollToDeck('habit-tracker')} side="right" active={streak.days>0}>
+        <div className="cmd-streak-wrap">
+          <span className="cmd-streak-pills" aria-label={streak.name+' · last 7 days'}>{streak.recent.map(d=><i key={d.date} title={d.date+(d.completed?' · Completed':' · No completion')} className={d.completed?'lit':''}/>)}</span>
+          <div className="cmd-spark-labels" aria-hidden="true">{['M','T','W','T','F','S','S'].map((d,i)=><span key={i}>{d}</span>)}</div>
+        </div>
+      </Chip>
+      <Chip id="schedule" detail={dayNames[todayIndex].toUpperCase()} open={setInspector} side="right" active={!!data.schedule?.[todayIndex]?.length}>
+        <div className="cmd-day-timeline" aria-hidden="true"><span className="cmd-day-now" style={{left:Math.max(0,Math.min(100,((new Date().getHours()+new Date().getMinutes()/60-5)/18)*100))+'%'}}/></div>
+        <div className="cmd-timeline-labels" aria-hidden="true"><span>05:00</span><span>23:00</span></div>
+        <span className="chip-sub">{data.schedule?.[todayIndex]?.length||0} BLOCKS TODAY</span>
+      </Chip>
     </div>
     <div className="deck-dock" aria-label="Habit controls">
       <button aria-label="Previous month" onClick={()=>shiftMonth(-1)}>←</button><span>{monthLabel}</span><button aria-label="Next month" onClick={()=>shiftMonth(1)}>→</button>
@@ -237,8 +283,6 @@ export function Command({data,update,route,go}) {
         <section hidden={inspector!=='focus'}><Panel title="Focus & Study Telemetry" code="CH.01"><Wave values={focus.map(f=>f.minutes)}/><div className="readout"><span>7 DAY FOCUS</span><b>{totalFocus} MIN</b></div>
           <button onClick={()=>setManual(!manual)}>+ Log Manual Session</button>{manual&&<form onSubmit={e=>{e.preventDefault();recordFocus(+manualMinutes);setManual(false)}}><label>Minutes<input type="number" min="1" required value={manualMinutes} onChange={e=>setManualMinutes(e.target.value)}/></label><button>Save Session</button></form>}</Panel></section>
         <section hidden={inspector!=='timer'}><FocusTimer clock={clock}/></section>
-        <section hidden={inspector!=='wellness'}><Panel title="Wellness Spectrogram" code="MAP.02"><label>Month<input type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setWellDay('')}}}/></label>
-          <Heatmap records={data.wellness} month={month} onSelect={setWellDay}/>{wellDay&&<div><small>{wellDay}</small>{['Sleep','Nutrition','Energy','Activity'].map(k=><label key={k}>{k}<select value={data.wellness?.[wellDay]?.[k]??0} onChange={e=>update(d=>{d.wellness??={};d.wellness[wellDay]??={};d.wellness[wellDay][k]=+e.target.value})}>{[0,1,2,3].map(n=><option key={n}>{n}</option>)}</select></label>)}</div>}</Panel></section>
         <section hidden={inspector!=='reading'}><Panel title="Reading Progress" code="ARC.03"><Gauge value={pct} label={<><Count value={pct}/>%</>} sub={book?.title||'NO ACTIVE BOOK'}/><div className="readout"><span>PAGES</span><b>{book?.pages||0} / {book?.total||0}</b></div><button onClick={()=>go('/reading')}>Open Reading Room →</button></Panel></section>
         <section hidden={inspector!=='schedule'}><Panel title="Weekday Schedule" code="NODES.04"><Nodes selected={weekday} onSelect={i=>{setWeekday(i);setScheduleEdit(-1);setScheduleText('')}}/><div className="readout"><span>{dayNames[weekday]}</span><b>{data.schedule?.[weekday]?.length||0} BLOCKS</b></div>
           {(data.schedule?.[weekday]||[]).map((s,i)=><div key={i}><p>{s}</p><button onClick={()=>{setScheduleEdit(i);setScheduleText(s)}}>Edit</button><button onClick={()=>update(d=>{d.schedule[weekday].splice(i,1)})}>Remove</button></div>)}
