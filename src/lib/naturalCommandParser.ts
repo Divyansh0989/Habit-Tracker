@@ -210,6 +210,9 @@ export async function parseWithFallback(text: string): Promise<FallbackParseResu
     })
     if (res.ok) {
       const data = await res.json()
+      if (data && data.fallback) {
+        console.warn('[parse-dump] Using local parser fallback:', data.reason || data.summary)
+      }
       if (data && !data.fallback && Array.isArray(data.time_blocks)) {
         const blocks: NewTimeBlock[] = data.time_blocks
           .filter((b: unknown): b is Record<string, unknown> => !!b && typeof b === 'object')
@@ -235,9 +238,11 @@ export async function parseWithFallback(text: string): Promise<FallbackParseResu
           notes: [],
         }
       }
+    } else {
+      console.warn(`[parse-dump] Endpoint returned HTTP ${res.status}; using local parser fallback.`)
     }
-  } catch {
-    // Offline or serverless route unavailable — fall through to local parser.
+  } catch (err) {
+    console.warn('[parse-dump] Request failed; using local parser fallback:', err)
   }
   const local = parseNaturalCommand(text)
   return { ...local, provider: 'Local parser' }

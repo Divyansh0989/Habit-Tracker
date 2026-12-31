@@ -25,7 +25,8 @@ function getSpeechConstructor(): (new () => SpeechRec) | null {
  * wired straight into useBurdenModules() mutations.
  */
 export function FocusAndScheduleDeck() {
-  const { createTimeBlock, updateTodayLog, todayLog } = useBurdenModules()
+  const modules = useBurdenModules()
+  const { createTimeBlock, updateTodayLog, todayLog } = modules
   const [quickInput, setQuickInput] = useState('')
   const [parsing, setParsing] = useState(false)
   const [toast, setToast] = useState('')
@@ -158,7 +159,7 @@ export function FocusAndScheduleDeck() {
           <FocusMindMap />
         </div>
         <div className="focus-schedule-col focus-schedule-right">
-          <WeeklySchedule />
+          <WeeklySchedule modules={modules} />
         </div>
       </div>
 

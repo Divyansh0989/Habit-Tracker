@@ -166,6 +166,12 @@ export default async function handler(req, res) {
     { name: 'OpenRouter', run: callOpenRouter },
   ]
 
+  const configured = providers.filter(p =>
+    (p.name === 'Groq' && process.env.GROQ_API_KEY) ||
+    (p.name === 'Gemini' && process.env.GEMINI_API_KEY) ||
+    (p.name === 'OpenRouter' && process.env.OPENROUTER_API_KEY),
+  )
+
   for (const provider of providers) {
     const parsed = await provider.run(userPrompt)
     if (parsed) {
@@ -179,8 +185,13 @@ export default async function handler(req, res) {
     }
   }
 
+  const reason = configured.length === 0
+    ? 'No AI API keys configured (GROQ_API_KEY / GEMINI_API_KEY / OPENROUTER_API_KEY).'
+    : `All configured providers failed or timed out: ${configured.map(p => p.name).join(', ')}.`
+
   return res.status(200).json({
     fallback: true,
+    reason,
     time_blocks: [],
     daily_log: {},
     summary: 'All AI providers busy — falling back to local parser',

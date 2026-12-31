@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBurdenModules, clampScheduleStart } from '../hooks/useBurdenModules'
-import type { BlockCategory, TimeBlockRow } from '../hooks/useBurdenModules'
+import type { BlockCategory, BurdenModulesApi, TimeBlockRow } from '../hooks/useBurdenModules'
 import { BentoCard, ModuleHead, SyncReadout } from './BurdenPrimitives'
 
 const DAYS = [
@@ -69,7 +69,8 @@ interface DropHint {
   start: number
 }
 
-export function WeeklySchedule() {
+export function WeeklySchedule({ modules: externalModules }: { modules?: BurdenModulesApi } = {}) {
+  const internalModules = useBurdenModules()
   const {
     loading,
     syncError,
@@ -79,7 +80,7 @@ export function WeeklySchedule() {
     updateTimeBlock,
     moveTimeBlock,
     deleteTimeBlock,
-  } = useBurdenModules()
+  } = externalModules ?? internalModules
 
   const todayIndex = useMemo(() => (new Date().getDay() + 6) % 7, [])
   const [editor, setEditor] = useState<EditorState | null>(null)
