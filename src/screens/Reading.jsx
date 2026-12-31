@@ -277,13 +277,27 @@ export function Reading({ data, update }) {
           <div className="reading-kicker">RECENT SESSIONS</div>
           {recentSessions.length ? (
             <div className="reading-sessions-list">
-              {recentSessions.map((s, i) => (
-                <div key={i} className="reading-session-row">
-                  <span className="reading-session-date">{s.date}</span>
-                  <strong>{data.books.find(b => b.id === s.bookId)?.title || 'Reading'}</strong>
-                  <span>{s.pages}p · {s.minutes}m</span>
-                </div>
-              ))}
+              {recentSessions.map((s, i) => {
+                const origIdx = data.sessions.length - 1 - i
+                return (
+                  <div key={i} className="reading-session-row">
+                    <span className="reading-session-date">{s.date}</span>
+                    <strong>{data.books.find(b => b.id === s.bookId)?.title || 'Reading'}</strong>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                      <span>{s.pages}p · {s.minutes}m</span>
+                      <button
+                        type="button"
+                        className="burden-btn-danger"
+                        aria-label={`Delete session ${s.date}`}
+                        style={{ padding: '3px 9px', minHeight: 'auto' }}
+                        onClick={() => update(d => { d.sessions.splice(origIdx, 1) })}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           ) : (
             <p className="reading-empty">No reading sessions logged yet.</p>
