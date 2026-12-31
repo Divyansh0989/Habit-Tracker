@@ -144,7 +144,7 @@ export function AutoTelemetryCard() {
                 30-DAY CONSISTENCY
               </div>
               <div style={{ font: "600 16px/1.2 'Space Grotesk', sans-serif", color: '#E8EDF3' }}>
-                {stats.consistency30d === 0 ? 'Just getting started.' : stats.consistency30d >= 70 ? 'Holding strong.' : stats.consistency30d >= 40 ? 'Building momentum.' : 'Needs focus.'}
+                {stats.consistency30d === 0 ? 'No data yet.' : stats.consistency30d >= 70 ? 'Holding strong.' : stats.consistency30d >= 40 ? 'Building momentum.' : 'Needs focus.'}
               </div>
             </div>
           </div>
