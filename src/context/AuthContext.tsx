@@ -12,6 +12,7 @@ type AuthContextValue = {
   loading: boolean
   isDemoMode: boolean
   signIn: (email: string, password: string) => Promise<AuthResult>
+  signInWithGoogle: () => Promise<AuthResult>
   signUp: (email: string, password: string, displayName: string) => Promise<SignUpResult>
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<ResetPasswordResult>
@@ -58,6 +59,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: error ? new Error(error.message) : null }
   }, [])
 
+  const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
+    if (!isSupabaseConfigured) return { error: new Error('Supabase is not configured.') }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    })
+    return { error: error ? new Error(error.message) : null }
+  }, [])
+
   const signUp = useCallback(async (email: string, password: string, displayName: string): Promise<SignUpResult> => {
     if (!isSupabaseConfigured) return { error: new Error('Supabase is not configured.'), confirmation: null }
     const { data, error } = await supabase.auth.signUp({
@@ -89,7 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const isDemoMode = !isSupabaseConfigured
 
-  return <AuthContext.Provider value={{ user, session, loading, isDemoMode, signIn, signUp, signOut, resetPassword }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, session, loading, isDemoMode, signIn, signInWithGoogle, signUp, signOut, resetPassword }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {

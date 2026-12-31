@@ -55,7 +55,7 @@ function stormOpacityAt(progress: number): number {
 }
 
 export function AuthPage() {
-  const { signIn, signUp, resetPassword } = useAuth()
+  const { signIn, signInWithGoogle, signUp, resetPassword } = useAuth()
   const [create, setCreate] = useState(false)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -99,6 +99,23 @@ export function AuthPage() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to complete your request.')
     } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleGoogleSignIn = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await signInWithGoogle()
+      if (result.error) {
+        setError(result.error.message)
+        setBusy(false)
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to continue with Google.')
       setBusy(false)
     }
   }
@@ -484,6 +501,50 @@ export function AuthPage() {
                 </span>
               </>
             )}
+          </button>
+          <div
+            aria-hidden="true"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              margin: '14px 0',
+              color: '#6E7C8E',
+              font: "500 10px/1 'JetBrains Mono', monospace",
+              letterSpacing: '0.12em',
+            }}
+          >
+            <span style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
+            <span>OR</span>
+            <span style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
+          </div>
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={busy}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              padding: '11px 16px',
+              borderRadius: 12,
+              background: 'rgba(11, 16, 27, 0.72)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              color: '#E8EDF3',
+              font: "500 13px/1 'Space Grotesk', sans-serif",
+              cursor: busy ? 'wait' : 'pointer',
+              transition: 'border-color 0.16s ease, background 0.16s ease',
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z" />
+              <path fill="#34A853" d="M3.5 7.4l3.2 2.3C7.6 7.5 9.6 6 12 6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4c-3.7 0-6.9 2.1-8.5 5z" />
+              <path fill="#FBBC05" d="M12 21.6c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.6 3.2 4.9 5.4 8.8 5.4z" />
+              <path fill="#4285F4" d="M21.2 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.3-1 2.4-2.1 3.1l3 2.5c1.8-1.6 2.8-4.1 2.8-7.9z" />
+            </svg>
+            <span>Continue with Google</span>
           </button>
         </form>
         <p className="auth-footer">
