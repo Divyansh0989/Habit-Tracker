@@ -49,6 +49,28 @@ function to24Hour(hour: number, minutes: number, meridiem?: string): number {
   return h + minutes / 60
 }
 
+const LEADING_FILLERS =
+  /^(?:maybe|perhaps|probably|uh+|um+|like|well|so|then|also|next|after\s+that|after|later|please|just|actually|basically|i\s+think|i\s+guess|i\s+would\s+like\s+to|i['’]d\s+like\s+to|i\s+want\s+to|i\s+wanna|i\s+need\s+to|i\s+gotta|gotta|i\s+have\s+to|have\s+to|going\s+to|gonna|plan\s+to|need\s+to|at|around|about|by|for|on|in)\b[\s,.;:-]*/i
+
+const TRAILING_FILLERS =
+  /[\s,.;:-]*\b(?:ig|tbh|idk|maybe|perhaps|probably|pls|please|lol|fr|uh+|um+|at|around|about|by|for|on|in)$/i
+
+export function cleanTaskTitle(raw: string): string {
+  let s = raw
+    .replace(/[,.;:!?]+/g, ' ')
+    .replace(/[-–]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  for (let i = 0; i < 10; i++) {
+    const prev = s
+    s = s.replace(LEADING_FILLERS, '').replace(TRAILING_FILLERS, '').trim()
+    if (s === prev) break
+  }
+
+  return capitalize(s)
+}
+
 function capitalize(str: string): string {
   const trimmed = str.replace(/\s+/g, ' ').trim()
   if (!trimmed) return 'Focus Block'
@@ -174,9 +196,7 @@ export function parseNaturalCommand(input: string): ParsedCommands {
     }
     startHour = Math.round(startHour * 2) / 2
 
-    const cleanedTitle = capitalize(
-      stripped.replace(/\b(at|on|from|for)\b/gi, ' ').replace(/[-–]+/g, ' '),
-    )
+    const cleanedTitle = cleanTaskTitle(stripped)
     const category = classifyCategory(cleanedTitle)
 
     result.blocks.push({

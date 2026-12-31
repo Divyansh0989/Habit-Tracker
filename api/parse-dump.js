@@ -12,6 +12,7 @@ Return ONLY valid JSON matching this exact schema (no markdown, no explanation):
   "summary": "Short 1-line summary of what was extracted"
 }
 Rules:
+- "title": Clean 1–4 word action title in Title Case (e.g. "Study Chemistry", "Walk", "Read"). Strip ALL filler words (uh, um, maybe, then, ig, I would like to, gotta, around, etc.) and merge follow-up clarifications like "study at 4 pm, maybe chemistry" into "Study Chemistry".
 - day_of_week: integer 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun. Resolve "today" and "tomorrow" relative to todayIso.
 - start_hour: numeric between 5 and 23 (clamp anything below 5 to 5).
 - duration_hours: numeric between 0.5 and 4 (default 1).
