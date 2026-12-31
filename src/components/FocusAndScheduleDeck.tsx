@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { FocusMindMap } from './FocusMindMap'
+import { FocusFlowchart } from './FocusFlowchart'
 import { WeeklySchedule } from './WeeklySchedule'
 import { useBurdenModules } from '../hooks/useBurdenModules'
 import { formatParsedBlockSummary, parseWithFallback } from '../lib/naturalCommandParser'
@@ -156,7 +156,7 @@ export function FocusAndScheduleDeck() {
       )}
       <div className="focus-schedule-grid">
         <div className="focus-schedule-col focus-schedule-left">
-          <FocusMindMap />
+          <FocusFlowchart />
         </div>
         <div className="focus-schedule-col focus-schedule-right">
           <WeeklySchedule modules={modules} />

@@ -53,7 +53,7 @@ const LEADING_FILLERS =
   /^(?:maybe|perhaps|probably|uh+|um+|like|well|so|then|also|next|after\s+that|after|later|please|just|actually|basically|i\s+think|i\s+guess|i\s+would\s+like\s+to|i['’]d\s+like\s+to|i\s+want\s+to|i\s+wanna|i\s+need\s+to|i\s+gotta|gotta|i\s+have\s+to|have\s+to|going\s+to|gonna|plan\s+to|need\s+to|at|around|about|by|for|on|in)\b[\s,.;:-]*/i
 
 const TRAILING_FILLERS =
-  /[\s,.;:-]*\b(?:ig|tbh|idk|maybe|perhaps|probably|pls|please|lol|fr|uh+|um+|at|around|about|by|for|on|in)$/i
+  /[\s,.;:-]*\b(?:ig|tbh|idk|maybe|perhaps|probably|pls|please|lol|fr|uh+|um+|at\s+the|at|the|around|about|by|for|on|in)$/i
 
 export function cleanTaskTitle(raw: string): string {
   let s = raw
@@ -131,7 +131,7 @@ export function parseNaturalCommand(input: string): ParsedCommands {
       /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|to|–)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i,
     )
     const singleMatch = !rangeMatch
-      ? rawClause.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(?:at\s+)?([01]?\d|2[0-3]):(\d{2})\b/i)
+      ? rawClause.match(/\b(?:at\s+(?:the\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(?:at\s+(?:the\s+)?)?([01]?\d|2[0-3]):(\d{2})\b|\b(?:at\s+(?:the\s+)?)?([01]\d|2[0-3])([0-5]\d)\b/i)
       : null
 
     if (!rangeMatch && !singleMatch) continue
@@ -154,8 +154,10 @@ export function parseNaturalCommand(input: string): ParsedCommands {
     } else if (singleMatch) {
       if (singleMatch[1] !== undefined) {
         startHour = to24Hour(Number(singleMatch[1]), Number(singleMatch[2] || 0), singleMatch[3])
-      } else {
+      } else if (singleMatch[4] !== undefined) {
         startHour = to24Hour(Number(singleMatch[4]), Number(singleMatch[5] || 0))
+      } else {
+        startHour = to24Hour(Number(singleMatch[6]), Number(singleMatch[7] || 0))
       }
       stripped = stripped.replace(singleMatch[0], ' ')
     }

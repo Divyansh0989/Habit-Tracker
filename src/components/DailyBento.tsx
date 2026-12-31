@@ -371,10 +371,10 @@ export function DailyBento() {
                   maxLength={110}
                   placeholder={
                     index === 0
-                      ? '01 // The one thing that must happen'
+                      ? 'The one thing that must happen...'
                       : index === 1
-                        ? '02 // Then this'
-                        : '03 // And this'
+                        ? 'Then this...'
+                        : 'And this...'
                   }
                   aria-label={`Non-negotiable ${index + 1}`}
                   onChange={event => setPriority(index, event.target.value)}
