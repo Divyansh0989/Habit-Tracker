@@ -55,7 +55,12 @@ export function Reading({ data, update }) {
 
   const activeBooks = data.books.filter(b => b.status === 'Reading')
   const activeBook = activeBooks.find(b => b.id === selectedId) || activeBooks[0] || data.books[0]
+  const goalMinutes = Math.max(15, Number(data.settings?.readingGoalMinutes) || 60)
   const todayMin = data.sessions.filter(s => s.date === dateKey()).reduce((n, s) => n + s.minutes, 0)
+  const adjustGoal = delta => update(d => {
+    d.settings ??= {}
+    d.settings.readingGoalMinutes = Math.max(15, Math.min(300, (Number(d.settings.readingGoalMinutes) || 60) + delta))
+  })
   const totalMin = data.sessions.reduce((n, s) => n + s.minutes, 0)
   const totalPages = data.sessions.reduce((n, s) => n + s.pages, 0)
   const pace = totalMin ? (totalPages / totalMin).toFixed(1) : '0.0'
@@ -163,8 +168,14 @@ export function Reading({ data, update }) {
           <section className="bento-card reading-goal-card" aria-label="Daily reading goal">
             <div className="reading-kicker">DAILY READING GOAL</div>
             <div className="reading-goal-layout">
-              <ReadingGoalRing minutes={todayMin} goal={60} />
+              <ReadingGoalRing minutes={todayMin} goal={goalMinutes} />
               <div className="reading-stats">
+                <div><span>DAILY TARGET</span><b>{goalMinutes} min</b>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                    <button type="button" className="burden-btn-ghost" onClick={() => adjustGoal(-15)}>-15m</button>
+                    <button type="button" className="burden-btn-ghost" onClick={() => adjustGoal(15)}>+15m</button>
+                  </div>
+                </div>
                 <div><span>PACE</span><b>{pace} pages/min</b></div>
                 <div><span>AVG SESSION</span><b>{perSession} pages</b></div>
                 <div><span>COMPLETED</span><b>{completedCount} / {data.books.length}</b></div>
