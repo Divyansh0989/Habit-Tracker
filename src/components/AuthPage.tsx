@@ -1,19 +1,58 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { AuthRainCanvas } from './AuthRainCanvas'
 
 const quotes = [
   { side: 'left', top: '18%', pos: '10%', text: "If you don't carry it, nobody will." },
-  { side: 'left', top: '28%', pos: '6%', text: 'Everyone wants to be a hero. Nobody asks the cost.', hot: true },
+  { side: 'left', top: '28%', pos: '6%', text: 'Everyone wants to be a hero. Nobody asks the cost.' },
   { side: 'left', top: '42%', pos: '8%', text: 'With great pain comes no way out.' },
   { side: 'left', top: '53%', pos: '5%', text: "You don't get to stay down." },
-  { side: 'left', top: '53%', pos: '20%', text: 'Get up. Again.' },
-  { side: 'left', top: '65%', pos: '7%', text: 'You owe yourself a better tomorrow.', hot: true },
+  { side: 'left', top: '58%', pos: '20%', text: 'Get up. Again.' },
+  { side: 'left', top: '67%', pos: '7%', text: 'You owe yourself a better tomorrow.' },
   { side: 'right', top: '20%', pos: '12%', text: 'Still bleeding. Still moving.' },
-  { side: 'right', top: '32%', pos: '6%', text: 'Fall seven times. Drag yourself up eight.', hot: true },
-  { side: 'right', top: '45%', pos: '13%', text: "Broken isn't an excuse." },
-  { side: 'right', top: '55%', pos: '5%', text: 'You chose the burden. Hold it.', hot: true },
-  { side: 'right', top: '67%', pos: '10%', text: "You're tired. Do it anyway." },
+  { side: 'right', top: '32%', pos: '6%', text: 'Fall seven times. Drag yourself up.' },
+  { side: 'right', top: '45%', pos: '4%', text: 'The only way out is through.' },
+  { side: 'right', top: '58%', pos: '8%', text: 'You are stronger than you know.' },
+] as const
+
+// The four highlighted quotes that carry the muted-red glow.
+const HIGHLIGHT_IDS = new Set([1, 3, 7, 9])
+
+const BACKGROUND_QUOTES = quotes.map((q, i) => ({
+  ...q,
+  id: i,
+  highlighted: HIGHLIGHT_IDS.has(i),
+  // Staggered, desynchronised breathing + float timings (seconds / pixels).
+  breathDuration: 7.2 + (i % 5) * 1.15,
+  breathDelay: -(i * 1.37),
+  floatDuration: 4.4 + (i % 4) * 0.55,
+  floatDelay: -(i * 0.83),
+  floatDistance: 4 + (i % 3),
+}))
+
+const BG_PARALLAX_PX = 8
+const QUOTE_PARALLAX_PX = 14
+const DAMPING = 4.2
+const STORM_MIN_DELAY = 10_000
+const STORM_MAX_DELAY = 18_000
+const STORM_FLASH_MS = 450
+const STORM_KEYS: ReadonlyArray<readonly [number, number]> = [
+  [0, 0],
+  [0.16, 0.12],
+  [0.36, 0.04],
+  [0.62, 0.15],
+  [1, 0],
 ]
+
+function stormOpacityAt(progress: number): number {
+  const t = Math.min(Math.max(progress, 0), 1)
+  let i = 1
+  while (i < STORM_KEYS.length - 1 && t > STORM_KEYS[i][0]) i++
+  const [t0, v0] = STORM_KEYS[i - 1]
+  const [t1, v1] = STORM_KEYS[i]
+  const local = t1 === t0 ? 1 : (t - t0) / (t1 - t0)
+  return v0 + (v1 - v0) * local
+}
 
 export function AuthPage() {
   const { signIn, signUp, resetPassword } = useAuth()
@@ -25,9 +64,18 @@ export function AuthPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [showForgot, setShowForgot] = useState(false)
 
-  const switchMode = (next: boolean) => { setCreate(next); setError(''); setNotice(''); setShowForgot(false) }
+  const backgroundRef = useRef<HTMLImageElement | null>(null)
+  const quotesRef = useRef<HTMLDivElement | null>(null)
+  const stormRef = useRef<HTMLDivElement | null>(null)
+  const cardRef = useRef<HTMLElement | null>(null)
+
+  const switchMode = (next: boolean) => {
+    setCreate(next)
+    setError('')
+    setNotice('')
+  }
+
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy) return
@@ -36,7 +84,6 @@ export function AuthPage() {
     setNotice('')
     try {
       if (create) {
-        // Validate display name
         if (!name.trim()) {
           setError('Enter a display name.')
           setBusy(false)
@@ -56,9 +103,10 @@ export function AuthPage() {
     }
   }
 
-  const handleForgotPassword = async (event: React.MouseEvent) => {
+  const handleForgotPassword = async (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
-    if (busy || !email.trim()) {
+    if (busy) return
+    if (!email.trim()) {
       setError('Enter your email address first.')
       return
     }
@@ -76,143 +124,380 @@ export function AuthPage() {
     }
   }
 
-  return <main className="burden-auth">
-    <img src="/images/burden-bg.jpg" alt="" className="auth-background" />
-    <div className="auth-vignette" aria-hidden="true" />
-    <div className="auth-rain" aria-hidden="true" />
-    <div className="auth-quotes" aria-hidden="true">
-      {quotes.map((q, i) => (
-        <p
-          key={q.text}
-          className={`auth-quote ${q.hot ? 'is-hot' : ''}`}
-          style={{
-            [q.side]: q.pos,
-            top: q.top,
-            animationDelay: `${i * -1.7}s`,
-            ...(q.hot
-              ? {
-                  color: '#F1F5F9',
-                  opacity: 0.9,
-                  textShadow: '0 0 14px rgba(228,59,69,0.65), 0 2px 12px rgba(8,11,19,0.95)',
-                  animationName: 'auth-drift-hot',
-                }
-              : {
-                  color: '#C2CDD9',
-                  opacity: 0.55,
-                  textShadow: '0 2px 10px rgba(8,11,19,0.95), 0 0 20px rgba(8,11,19,0.8)',
-                  animationName: 'auth-drift-dim',
-                }),
-          } as React.CSSProperties}
-        >
-          {q.text}
+  // Damped mouse parallax for the rooftop background and floating quotes.
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reduced = mq.matches
+    const target = { x: 0, y: 0 }
+    const current = { x: 0, y: 0 }
+    let rafId = 0
+    let lastTime = 0
+
+    const clearInlineTransforms = () => {
+      if (backgroundRef.current) backgroundRef.current.style.transform = ''
+      if (quotesRef.current) quotesRef.current.style.transform = ''
+    }
+
+    const applyTransforms = () => {
+      const bg = backgroundRef.current
+      const quotesLayer = quotesRef.current
+      if (bg) {
+        const x = (-current.x * BG_PARALLAX_PX).toFixed(2)
+        const y = (-current.y * BG_PARALLAX_PX).toFixed(2)
+        bg.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.04)`
+      }
+      if (quotesLayer) {
+        const x = (-current.x * QUOTE_PARALLAX_PX).toFixed(2)
+        const y = (-current.y * QUOTE_PARALLAX_PX).toFixed(2)
+        quotesLayer.style.transform = `translate3d(${x}px, ${y}px, 0)`
+      }
+    }
+
+    const tick = (time: number) => {
+      if (reduced) {
+        rafId = 0
+        return
+      }
+      const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 1 / 60
+      lastTime = time
+      const dx = target.x - current.x
+      const dy = target.y - current.y
+      const k = 1 - Math.exp(-dt * DAMPING)
+      current.x += dx * k
+      current.y += dy * k
+      applyTransforms()
+
+      // Stop the loop once the damped motion has settled; mousemove restarts it.
+      if (Math.abs(dx) < 0.0005 && Math.abs(dy) < 0.0005) {
+        current.x = target.x
+        current.y = target.y
+        applyTransforms()
+        rafId = 0
+        return
+      }
+      rafId = requestAnimationFrame(tick)
+    }
+
+    const ensureLoop = () => {
+      if (reduced || rafId) return
+      lastTime = 0
+      rafId = requestAnimationFrame(tick)
+    }
+
+    const handleMove = (event: MouseEvent) => {
+      if (reduced) return
+      const nx = (event.clientX / window.innerWidth) * 2 - 1
+      const ny = (event.clientY / window.innerHeight) * 2 - 1
+      target.x = Math.max(-1, Math.min(1, nx))
+      target.y = Math.max(-1, Math.min(1, ny))
+      ensureLoop()
+    }
+
+    const handleLeave = () => {
+      target.x = 0
+      target.y = 0
+      ensureLoop()
+    }
+
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      reduced = event.matches
+      if (reduced) {
+        cancelAnimationFrame(rafId)
+        rafId = 0
+        target.x = 0
+        target.y = 0
+        current.x = 0
+        current.y = 0
+        clearInlineTransforms()
+      } else {
+        ensureLoop()
+      }
+    }
+
+    if (reduced) clearInlineTransforms()
+    window.addEventListener('mousemove', handleMove, { passive: true })
+    document.addEventListener('mouseleave', handleLeave)
+    window.addEventListener('blur', handleLeave)
+    mq.addEventListener('change', handleMotionChange)
+
+    return () => {
+      cancelAnimationFrame(rafId)
+      window.removeEventListener('mousemove', handleMove)
+      document.removeEventListener('mouseleave', handleLeave)
+      window.removeEventListener('blur', handleLeave)
+      mq.removeEventListener('change', handleMotionChange)
+      if (backgroundRef.current) backgroundRef.current.style.transform = ''
+      if (quotesRef.current) quotesRef.current.style.transform = ''
+    }
+  }, [])
+
+  // Occasional distant storm flash: 0 -> 0.12 -> 0.04 -> 0.15 -> 0 over ~450ms.
+  useEffect(() => {
+    const el = stormRef.current
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reduced = mq.matches
+    let timeoutId: number | undefined
+    let rafId = 0
+
+    const setOpacity = (value: number) => {
+      if (el) el.style.opacity = String(value)
+    }
+
+    const runFlash = () => {
+      if (reduced || !el) return
+      cancelAnimationFrame(rafId)
+      const start = performance.now()
+      const step = (now: number) => {
+        if (reduced) {
+          setOpacity(0)
+          rafId = 0
+          return
+        }
+        const progress = (now - start) / STORM_FLASH_MS
+        setOpacity(stormOpacityAt(progress))
+        if (progress < 1) {
+          rafId = requestAnimationFrame(step)
+        } else {
+          rafId = 0
+          setOpacity(0)
+        }
+      }
+      rafId = requestAnimationFrame(step)
+    }
+
+    const clearTimers = () => {
+      cancelAnimationFrame(rafId)
+      rafId = 0
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId)
+        timeoutId = undefined
+      }
+    }
+
+    const scheduleNext = () => {
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId)
+        timeoutId = undefined
+      }
+      if (reduced) {
+        setOpacity(0)
+        return
+      }
+      const delay = STORM_MIN_DELAY + Math.random() * (STORM_MAX_DELAY - STORM_MIN_DELAY)
+      timeoutId = window.setTimeout(() => {
+        timeoutId = undefined
+        runFlash()
+        scheduleNext()
+      }, delay)
+    }
+
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      reduced = event.matches
+      clearTimers()
+      if (reduced) setOpacity(0)
+      else scheduleNext()
+    }
+
+    if (reduced) setOpacity(0)
+    else scheduleNext()
+    mq.addEventListener('change', handleMotionChange)
+
+    return () => {
+      clearTimers()
+      mq.removeEventListener('change', handleMotionChange)
+      setOpacity(0)
+    }
+  }, [])
+
+  // Cursor-tracking glass highlight for the auth card.
+  const handleCardPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'touch') return
+    const card = cardRef.current
+    if (!card) return
+    const rect = card.getBoundingClientRect()
+    card.style.setProperty('--sheen-x', `${event.clientX - rect.left}px`)
+    card.style.setProperty('--sheen-y', `${event.clientY - rect.top}px`)
+  }
+
+  return (
+    <main className="burden-auth" role="main">
+      {/* --- Background rooftop photo (parallax layer) --- */}
+      <img
+        ref={backgroundRef}
+        src="/images/burden-bg.jpg"
+        alt=""
+        className="auth-background"
+        draggable={false}
+        aria-hidden="true"
+      />
+      <div className="auth-vignette" aria-hidden="true" />
+
+      {/* --- Distant storm flash behind the skyline --- */}
+      <div ref={stormRef} className="auth-storm-flash" aria-hidden="true" />
+
+      {/* --- Live rain overlay --- */}
+      <AuthRainCanvas />
+
+      {/* --- Floating quotes (parallax layer + CSS breathe/float) --- */}
+      <div ref={quotesRef} className="auth-quotes" aria-hidden="true">
+        {BACKGROUND_QUOTES.map((q) => (
+          <p
+            key={q.id}
+            className={`auth-quote${q.highlighted ? ' is-hot' : ''}`}
+            data-side={q.side}
+            style={
+              {
+                [q.side]: q.pos,
+                top: q.top,
+                '--opacity-min': q.highlighted ? 0.85 : 0.45,
+                '--opacity-max': q.highlighted ? 1 : 0.65,
+                '--breath-duration': `${q.breathDuration.toFixed(2)}s`,
+                '--breath-delay': `${q.breathDelay.toFixed(2)}s`,
+                '--float-duration': `${q.floatDuration.toFixed(2)}s`,
+                '--float-delay': `${q.floatDelay.toFixed(2)}s`,
+                '--float-distance': `${q.floatDistance}px`,
+              } as React.CSSProperties
+            }
+          >
+            {q.text}
+          </p>
+        ))}
+      </div>
+
+      {/* --- Frosted glass auth card --- */}
+      <section
+        ref={cardRef}
+        className="auth-card"
+        aria-labelledby="auth-title"
+        onPointerMove={handleCardPointerMove}
+      >
+        <span className="auth-card-sheen" aria-hidden="true" />
+        <span className="auth-card-edge" aria-hidden="true" />
+        <div className="auth-hairline" aria-hidden="true" />
+        <div className="auth-badge">
+          <i />
+          [ THE BURDEN // ACCESS ]
+        </div>
+        <h1 id="auth-title">The Burden.</h1>
+        <p className="auth-subtitle">
+          It hurts. Nobody is coming to save you.
+          <br />
+          Get up anyway.
         </p>
-      ))}
-    </div>
-    <section className="auth-card" aria-labelledby="auth-title">
-      <div className="auth-hairline" />
-      <div className="auth-badge">
-        <i />
-        [ THE BURDEN // ACCESS ]
-      </div>
-      <h1 id="auth-title">The Burden.</h1>
-      <p className="auth-subtitle">It hurts. Nobody is coming to save you.<br />Get up anyway.</p>
-      <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
-        <button type="button" role="tab" aria-selected={!create} onClick={() => switchMode(false)}>Sign In</button>
-        <button type="button" role="tab" aria-selected={create} onClick={() => switchMode(true)}>Create Account</button>
-        <span className={create ? 'to-create' : ''} />
-      </div>
-      <form onSubmit={submit}>
-        {create && (
+        <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" role="tab" aria-selected={!create} onClick={() => switchMode(false)}>
+            Sign In
+          </button>
+          <button type="button" role="tab" aria-selected={create} onClick={() => switchMode(true)}>
+            Create Account
+          </button>
+          <span className={create ? 'to-create' : ''} aria-hidden="true" />
+        </div>
+        <form onSubmit={submit}>
+          {create && (
+            <label className="auth-field">
+              Display Name
+              <input
+                autoComplete="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                maxLength={80}
+                placeholder="Peter Parker"
+                disabled={busy}
+              />
+            </label>
+          )}
           <label className="auth-field">
-            Display Name
+            Email Address
             <input
-              autoComplete="name"
-              value={name}
-              onChange={e => setName(e.target.value)}
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               required
-              maxLength={80}
-              placeholder="Peter Parker"
+              placeholder="you@domain.com"
               disabled={busy}
             />
           </label>
-        )}
-        <label className="auth-field">
-          Email Address
-          <input
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            required
-            placeholder="you@domain.com"
-            disabled={busy}
-          />
-        </label>
-        <label className="auth-field">
-          Password
-          <span className="auth-password">
-            <input
-              type={showPassword ? 'text' : 'password'}
-              autoComplete={create ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              required
-              minLength={6}
-              placeholder="••••••••••••"
-              disabled={busy}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(v => !v)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              disabled={busy}
-            >
-              {showPassword ? 'Hide' : 'Show'}
-            </button>
-          </span>
-        </label>
-        {!create && (
-          <p style={{ textAlign: 'right', margin: '4px 0 0' }}>
-            <button
-              type="button"
-              onClick={handleForgotPassword}
-              disabled={busy || !email.trim()}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#36CFC3',
-                font: '500 11px Inter, sans-serif',
-                textDecoration: 'underline',
-                cursor: 'pointer',
-                opacity: email.trim() ? 1 : 0.5,
-              }}
-            >
-              Forgot password?
-            </button>
-          </p>
-        )}
-        {error && <p className="auth-message auth-error" role="alert">{error}</p>}
-        {notice && <p className="auth-message auth-success" role="status">{notice}</p>}
-        <button className="auth-submit" type="submit" disabled={busy}>
-          {busy ? (
-            <span className="auth-spinner" aria-label="Submitting" />
-          ) : (
-            <>
-              {create ? 'ACCEPT THE BURDEN' : 'CARRY THE WEIGHT'}
-              <span className="auth-arrow" aria-hidden="true">→</span>
-            </>
+          <label className="auth-field">
+            Password
+            <span className="auth-password">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={create ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+                placeholder="••••••••••••"
+                disabled={busy}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                disabled={busy}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </span>
+          </label>
+          {!create && (
+            <p style={{ textAlign: 'right', margin: '4px 0 0' }}>
+              <button
+                type="button"
+                onClick={handleForgotPassword}
+                disabled={busy || !email.trim()}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#36CFC3',
+                  font: '500 11px Inter, sans-serif',
+                  textDecoration: 'underline',
+                  cursor: 'pointer',
+                  opacity: email.trim() ? 1 : 0.5,
+                }}
+              >
+                Forgot password?
+              </button>
+            </p>
           )}
-        </button>
-      </form>
-      <p className="auth-footer">
-        {create ? 'Already carrying it?' : 'New here?'}
-        <button type="button" onClick={() => switchMode(!create)} disabled={busy}>
-          {create ? 'Sign in' : 'Accept the burden'}
-        </button>
-      </p>
-      <div className="auth-powered">
-        <span />Secure auth powered by Supabase
-      </div>
-    </section>
-  </main>
+          {error && (
+            <p className="auth-message auth-error" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="auth-message auth-success" role="status">
+              {notice}
+            </p>
+          )}
+          <button className="auth-submit" type="submit" disabled={busy}>
+            {busy ? (
+              <span className="auth-spinner" aria-label="Submitting" />
+            ) : (
+              <>
+                {create ? 'ACCEPT THE BURDEN' : 'CARRY THE WEIGHT'}
+                <span className="auth-arrow" aria-hidden="true">
+                  →
+                </span>
+              </>
+            )}
+          </button>
+        </form>
+        <p className="auth-footer">
+          {create ? 'Already carrying it?' : 'New here?'}
+          <button type="button" onClick={() => switchMode(!create)} disabled={busy}>
+            {create ? 'Sign in' : 'Accept the burden'}
+          </button>
+        </p>
+        <div className="auth-powered">
+          <span />Secure auth powered by Supabase
+        </div>
+      </section>
+    </main>
+  )
 }
+
+export default AuthPage

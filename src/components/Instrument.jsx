@@ -28,7 +28,7 @@ export function Gauge({value=0,label,sub}) {
     <text x="110" y="92" textAnchor="middle" className="gauge-value">{label}</text><text x="110" y="109" textAnchor="middle" className="svg-muted">{sub}</text>
   </svg>
 }
-export const modules=[['/','Command Centre'],['/reading','Reading Room']]
+export const modules=[['/','Command Centre'],['/reading','Reading Room'],['/daily','Daily Log'],['/balance','Balance & Year'],['/focus','2027 Focus'],['/schedule','Schedule']]
 export function Switcher({route,onNavigate}) {
   const active=Math.max(0,modules.findIndex(m=>m[0]===route))
   return <g className="switcher">
@@ -39,7 +39,7 @@ export function Switcher({route,onNavigate}) {
       return <a key={path} href={path} onClick={e=>{e.preventDefault();onNavigate(path)}} aria-label={name} className={active===i?'selected':''}>
         <path d={arc(61,start,end)} className="switch-track"/>
         <circle cx={p[0]} cy={p[1]} r="4" className="switch-dot"/>
-        <text x={point(72,mid)[0]} y={point(72,mid)[1]} textAnchor="middle" className="switch-label">{['CMD','READ'][i]}</text>
+        <text x={point(72,mid)[0]} y={point(72,mid)[1]} textAnchor="middle" className="switch-label">{['CMD','READ','LOG','YEAR','FOCUS','SCHED'][i]}</text>
         <title>{name}</title>
       </a>
     })}

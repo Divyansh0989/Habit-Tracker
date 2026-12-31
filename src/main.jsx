@@ -9,10 +9,14 @@ import { Command } from './screens/Command'
 import { Reading } from './screens/Reading'
 import { useSurfaceSpotlight } from './hooks/useSurfaceSpotlight'
 import { AuthPage } from './components/AuthPage'
+import { BurdenTabs } from './components/BurdenTabs'
+import { BalanceAndYearDeck } from './components/BalanceAndYearDeck'
+import { FocusAndScheduleDeck } from './components/FocusAndScheduleDeck'
 import { isSupabaseConfigured } from './lib/supabase'
 import './styles/app.css'
 import './styles/cinematic-redesign.css'
 import './styles/auth.css'
+import './styles/burden-modules.css'
 
 function Clock() {
   const [now, setNow] = useState(() => new Date())
@@ -52,7 +56,7 @@ function AppContent() {
     const shortcut = e => {
       if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select,[contenteditable]')) return
       const i = Number(e.key) - 1
-      if (/^[1-2]$/.test(e.key)) { e.preventDefault(); navigateRef.current(modules[i][0]) }
+      if (/^[1-9]$/.test(e.key) && i < modules.length) { e.preventDefault(); navigateRef.current(modules[i][0]) }
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
@@ -60,49 +64,70 @@ function AppContent() {
   useEffect(() => { if (!isolated && location.pathname !== route) history.replaceState({}, '', route + location.search + location.hash) }, [route])
 
   const index = Math.max(0, modules.findIndex(m => m[0] === route))
-  const Screen = [Command, Reading][index]
+  const Screen = route === '/balance' || route === '/daily' ? BalanceAndYearDeck
+    : route === '/focus' || route === '/schedule' ? FocusAndScheduleDeck
+    : route === '/reading' ? Reading
+    : Command
+  const isBurdenModule = route === '/daily' || route === '/balance' || route === '/focus' || route === '/schedule'
 
   const displayName = user?.user_metadata?.full_name || user?.email || 'User'
 
   return (
     <div className="app" style={{ '--grid-opacity': data.settings.grid / 100, '--gain': data.settings.glow / 100 }}>
       <a className="skip" href="#main">Skip to content</a>
-      <header className="status">
-        <b>THE BURDEN <span>// v1.0</span></b>
-        <Clock />
-        <span>ACTIVE_MODULE: {modules[index][1].toUpperCase()}</span>
-        <span className="operational">{isDemoMode ? 'DEMO MODE' : 'OPERATIONAL'}</span>
-        {/* User menu / Sign out */}
-        <div className="user-menu" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <span className="text-xs text-[#91A0B2] font-mono tracking-wider">{displayName}</span>
+      <header className="burden-topbar">
+        <a
+          href="/"
+          className="burden-brand"
+          onClick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go('/') } }}
+        >
+          The Burden<span>.</span>
+        </a>
+        <div className="burden-topbar-center">
+          <BurdenTabs route={route} onNavigate={go} />
+        </div>
+        <div className="burden-topbar-right">
+          <button
+            type="button"
+            className="burden-voice-pill"
+            title="Voice Dump"
+            onClick={() => go('/focus')}
+          >
+            <span className="voice-pulse-dot" aria-hidden="true" />
+            <span>Voice Dump</span>
+          </button>
+          <span className="burden-user-label">{displayName}</span>
+          <a
+            className={`burden-reading-btn ${route === '/reading' ? 'is-active' : ''}`}
+            href="/reading"
+            aria-current={route === '/reading' ? 'page' : undefined}
+            onClick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go('/reading') } }}
+            title="Reading Room"
+          >
+            Reading
+          </a>
           <button
             onClick={signOut}
-            className="px-3 py-1.5 text-xs font-mono text-[#91A0B2] hover:text-[#36CFC3] border border-white/10 hover:border-[#36CFC3]/30 rounded-lg transition-colors bg-[#04060A]/50 backdrop-blur-sm"
+            className="burden-signout-btn"
             title="Sign out"
           >
             Sign Out
           </button>
         </div>
       </header>
-      <div className="navigation-strip">
-        <nav className="module-nav" aria-label="Modules">
-          {modules.map(([path, name], i) => (
-            <a key={path} href={path} aria-current={index === i ? 'page' : undefined} onClick={e => { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); go(path) } }}>
-              <small>0{i + 1}</small> {name}
-            </a>
-          ))}
-        </nav>
-        <ArchiveIndex go={go} />
-      </div>
-      <main id="main">
-        <div className="page-heading">
-          <div>
-            <div className="eyebrow">THE BURDEN / MODULE 0{index + 1}</div>
-            <h1>{modules[index][1]}</h1>
+      <main id="main" className={isBurdenModule ? 'burden-main-deck' : ''}>
+        {!isBurdenModule && (
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow">THE BURDEN / MODULE 0{index + 1}</div>
+              <h1>{modules[index][1]}</h1>
+            </div>
+            <div className="heading-date">{now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()}<br />LOCAL ARCHIVE / ONLINE</div>
           </div>
-          <div className="heading-date">{now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()}<br />LOCAL ARCHIVE / ONLINE</div>
-        </div>
-        <Screen key={route} data={data} update={update} route={modules[index][0]} go={go} />
+        )}
+        {isBurdenModule
+          ? <Screen key={route} />
+          : <Screen key={route} data={data} update={update} route={modules[index][0]} go={go} />}
       </main>
       <footer>THE BURDEN <span>LOCAL STORAGE · v1.0</span></footer>
     </div>
