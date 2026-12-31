@@ -61,7 +61,12 @@ const FRAME_RATE = 60
 const RIPPLE_ZONE_START = 0.85
 const RIPPLE_MIN_DELAY = 70
 const RIPPLE_MAX_DELAY = 220
-const MAX_DPR = 2
+const MAX_DPR = 1.5
+
+function isLowSpecDevice(): boolean {
+  const nav = navigator as Navigator & { deviceMemory?: number }
+  return (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4
+}
 
 function createDrop(layer: 0 | 1, width: number, height: number, initial: boolean): RainDrop {
   const cfg = layer === 0 ? FAR_LAYER : NEAR_LAYER
@@ -105,8 +110,11 @@ export function AuthRainCanvas() {
 
     const makeDrops = (w: number, h: number): RainDrop[] => {
       const next: RainDrop[] = []
-      for (let i = 0; i < FAR_LAYER.count; i++) next.push(createDrop(0, w, h, true))
-      for (let i = 0; i < NEAR_LAYER.count; i++) next.push(createDrop(1, w, h, true))
+      const scale = isLowSpecDevice() ? 0.4 : 1
+      const farCount = Math.round(FAR_LAYER.count * scale)
+      const nearCount = Math.round(NEAR_LAYER.count * scale)
+      for (let i = 0; i < farCount; i++) next.push(createDrop(0, w, h, true))
+      for (let i = 0; i < nearCount; i++) next.push(createDrop(1, w, h, true))
       return next
     }
 
@@ -241,15 +249,26 @@ export function AuthRainCanvas() {
       }
     }
 
+    const handleVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(rafId)
+        rafId = 0
+      } else if (!reduced) {
+        start()
+      }
+    }
+
     resize()
     start()
     window.addEventListener('resize', handleResize)
+    document.addEventListener('visibilitychange', handleVisibility)
     motionQuery.addEventListener('change', handleMotionChange)
 
     return () => {
       cancelAnimationFrame(rafId)
       rafId = 0
       window.removeEventListener('resize', handleResize)
+      document.removeEventListener('visibilitychange', handleVisibility)
       motionQuery.removeEventListener('change', handleMotionChange)
       drops = []
       ripples = []

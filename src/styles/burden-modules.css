@@ -2250,8 +2250,8 @@
   height: 56px;
   padding: 0 24px;
   background: rgba(8, 11, 19, 0.78);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
@@ -2446,13 +2446,14 @@
 /* True translucent smoked-glass cards */
 .burden-main-deck .bento-card,
 .burden-main-deck .panel {
-  background: rgba(11, 16, 27, 0.48);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  backdrop-filter: blur(22px) saturate(140%);
+  background: rgba(11, 16, 27, 0.54);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   padding: 24px;
+  contain: layout paint;
 }
 
 /* Global pill button system */
@@ -2589,8 +2590,8 @@
   gap: 6px;
   border-radius: 999px;
   background: rgba(11, 16, 27, 0.62);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.07);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
@@ -2672,8 +2673,8 @@
   padding: 10px 12px 10px 18px;
   border-radius: 999px;
   background: rgba(11, 16, 27, 0.62);
-  -webkit-backdrop-filter: blur(28px);
-  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }

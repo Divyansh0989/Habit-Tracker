@@ -10,8 +10,8 @@ import { Reading } from './screens/Reading'
 import { useSurfaceSpotlight } from './hooks/useSurfaceSpotlight'
 import { AuthPage } from './components/AuthPage'
 import { BurdenTabs } from './components/BurdenTabs'
-import { BalanceAndYearDeck } from './components/BalanceAndYearDeck'
-import { FocusAndScheduleDeck } from './components/FocusAndScheduleDeck'
+const BalanceAndYearDeck = React.lazy(() => import('./components/BalanceAndYearDeck').then(m => ({ default: m.BalanceAndYearDeck })))
+const FocusAndScheduleDeck = React.lazy(() => import('./components/FocusAndScheduleDeck').then(m => ({ default: m.FocusAndScheduleDeck })))
 import { isSupabaseConfigured } from './lib/supabase'
 import './styles/app.css'
 import './styles/cinematic-redesign.css'
@@ -125,9 +125,11 @@ function AppContent() {
             <div className="heading-date">{now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()}<br />LOCAL ARCHIVE / ONLINE</div>
           </div>
         )}
-        {isBurdenModule
-          ? <Screen key={route} />
-          : <Screen key={route} data={data} update={update} route={modules[index][0]} go={go} />}
+        <React.Suspense fallback={<div style={{ padding: 48, textAlign: 'center', font: "500 12px 'JetBrains Mono', monospace", color: '#91A0B2' }}>LOADING MODULE…</div>}>
+          {isBurdenModule
+            ? <Screen key={route} />
+            : <Screen key={route} data={data} update={update} route={modules[index][0]} go={go} />}
+        </React.Suspense>
       </main>
       <footer>THE BURDEN <span>LOCAL STORAGE · v1.0</span></footer>
     </div>
