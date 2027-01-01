@@ -201,7 +201,12 @@ export function FocusAndScheduleDeck() {
                 {voiceHint}
               </p>
             )}
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 14, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+              {listening && (
+                <span className="voice-waveform" aria-label="Listening" style={{ marginRight: 'auto' }}>
+                  <i /><i /><i /><i /><i />
+                </span>
+              )}
               <button
                 type="button"
                 className="burden-btn-ghost"

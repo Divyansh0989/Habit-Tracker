@@ -4,13 +4,20 @@
  * Never exposes API keys to the client.
  */
 
-const SYSTEM_PROMPT = `You extract structured schedule blocks and daily log metrics from messy user text.
-Return ONLY valid JSON matching this exact schema (no markdown, no explanation):
+const SYSTEM_PROMPT = `You extract structured schedule blocks and daily log metrics from messy, rambling user speech or paragraphs.
+Read the entire paragraph carefully and extract EVERY activity/task mentioned with a time into time_blocks.
+Example input: "uh today I think I will go to the gym at 6 in the evening, then maybe study chemistry around 2 pm, and also do some reading at 3 pm"
+Example output:
 {
-  "time_blocks": [{ "title": "string", "day_of_week": 0, "start_hour": 7, "duration_hours": 1, "category": "body" }],
+  "time_blocks": [
+    { "title": "Gym", "day_of_week": 0, "start_hour": 18, "duration_hours": 1, "category": "body" },
+    { "title": "Study Chemistry", "day_of_week": 0, "start_hour": 14, "duration_hours": 1, "category": "work" },
+    { "title": "Reading", "day_of_week": 0, "start_hour": 15, "duration_hours": 1, "category": "recovery" }
+  ],
   "daily_log": { "sleep_hours": null, "water_delta": 0, "reading_delta": 0, "damage_report": null },
-  "summary": "Short 1-line summary of what was extracted"
+  "summary": "Gym 6pm, Study Chemistry 2pm, Reading 3pm"
 }
+Return ONLY valid JSON matching that exact schema (no markdown, no explanation).
 Rules:
 - "title": Clean 1–4 word action title in Title Case (e.g. "Study Chemistry", "Walk", "Read"). Strip ALL filler words (uh, um, maybe, then, ig, I would like to, gotta, around, etc.) and merge follow-up clarifications like "study at 4 pm, maybe chemistry" into "Study Chemistry".
 - day_of_week: integer 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun. Resolve "today" and "tomorrow" relative to todayIso.
@@ -159,7 +166,11 @@ export default async function handler(req, res) {
   }
 
   const todayIso = typeof body.todayIso === 'string' ? body.todayIso : new Date().toISOString()
-  const userPrompt = `todayIso: ${todayIso}\nuser_text: ${text}`
+  const nowDate = new Date(todayIso)
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  const todayDayName = Number.isNaN(nowDate.getTime()) ? 'Unknown' : dayNames[nowDate.getDay()]
+  const todayMonIndex = Number.isNaN(nowDate.getTime()) ? 0 : (nowDate.getDay() + 6) % 7
+  const userPrompt = `todayIso: ${todayIso}\ntoday_weekday: ${todayDayName} (day_of_week=${todayMonIndex})\nuser_text: ${text}`
 
   const providers = [
     { name: 'Groq', run: callGroq },

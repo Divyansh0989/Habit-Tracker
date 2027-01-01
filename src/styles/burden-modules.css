@@ -3239,3 +3239,549 @@ html, body, .app {
   font-size: 16px !important;
   line-height: 1.45 !important;
 }
+
+/* ============================================================
+   PHASE 1 — LIQUID SMOKED GLASS, SLIDING PILL & TRANSITIONS
+   ============================================================ */
+.burden-tabs-three.has-slider {
+  position: relative;
+}
+
+.burden-tab-slider {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: calc(100% - 8px);
+  border-radius: 999px;
+  background: rgba(54, 207, 195, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(54, 207, 195, 0.34),
+    0 0 16px rgba(54, 207, 195, 0.18);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.burden-tabs-three.has-slider .burden-tab {
+  position: relative;
+  z-index: 1;
+}
+
+.burden-tabs-three.has-slider .burden-tab.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Liquid smoked-glass cards with top-lit specular border + cursor sheen */
+.burden-main-deck .bento-card,
+.burden-main-deck .burden-card {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.burden-main-deck .bento-card::before,
+.burden-main-deck .burden-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(54, 207, 195, 0.06),
+    transparent 65%
+  );
+  transition: opacity 220ms ease;
+  z-index: 0;
+}
+
+.burden-main-deck .bento-card:hover::before,
+.burden-main-deck .burden-card:hover::before {
+  opacity: 1;
+}
+
+.burden-main-deck .bento-card > *,
+.burden-main-deck .burden-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Snappy tab-switch entrance & staggered card reveals */
+@keyframes burdenDeckEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.burden-deck {
+  animation: burdenDeckEnter 200ms ease-out both;
+}
+
+.burden-deck .bento-card,
+.burden-deck .burden-card {
+  animation: burdenDeckEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.burden-deck .bento-card:nth-child(1),
+.burden-deck .burden-card:nth-child(1) { animation-delay: 0ms; }
+.burden-deck .bento-card:nth-child(2),
+.burden-deck .burden-card:nth-child(2) { animation-delay: 35ms; }
+.burden-deck .bento-card:nth-child(3),
+.burden-deck .burden-card:nth-child(3) { animation-delay: 70ms; }
+.burden-deck .bento-card:nth-child(4),
+.burden-deck .burden-card:nth-child(4) { animation-delay: 105ms; }
+.burden-deck .bento-card:nth-child(5),
+.burden-deck .burden-card:nth-child(5) { animation-delay: 140ms; }
+.burden-deck .bento-card:nth-child(6),
+.burden-deck .burden-card:nth-child(6) { animation-delay: 175ms; }
+
+/* Tactile button press feedback */
+.burden-btn-primary,
+.burden-btn-ghost,
+.burden-btn-danger,
+.burden-voice-pill,
+.burden-reading-btn,
+.burden-signout-btn,
+.burden-tabs-three .burden-tab,
+.command-pill-btn {
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.burden-btn-primary:active,
+.burden-btn-ghost:active,
+.burden-btn-danger:active,
+.burden-voice-pill:active,
+.burden-reading-btn:active,
+.burden-signout-btn:active,
+.burden-tabs-three .burden-tab:active,
+.command-pill-btn:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burden-tab-slider,
+  .burden-deck,
+  .burden-deck .bento-card,
+  .burden-deck .burden-card,
+  .burden-main-deck .bento-card::before,
+  .burden-main-deck .burden-card::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ============================================================
+   PHASE 2 — SHIELD SHEEN & CHECKMARK DRAW-IN
+   ============================================================ */
+@keyframes burdenCheckDraw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes burdenShieldSheen {
+  0% { transform: translateX(-120%) skewX(-20deg); opacity: 0; }
+  35% { opacity: 0.45; }
+  70% { opacity: 0; }
+  100% { transform: translateX(220%) skewX(-20deg); opacity: 0; }
+}
+
+.habit-check-svg path,
+.cmd-check-svg path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation: burdenCheckDraw 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.shield-socket {
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(8, 11, 19, 0.45);
+}
+
+.shield-earned {
+  position: relative;
+  overflow: hidden;
+}
+
+.shield-earned::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(54, 207, 195, 0.35), transparent);
+  pointer-events: none;
+  animation: burdenShieldSheen 3.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .habit-check-svg path,
+  .cmd-check-svg path,
+  .shield-earned::after {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   PHASE 3 — MODALS, VOICE WAVEFORM & ACCESSIBILITY POLISH
+   ============================================================ */
+@keyframes modalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalDialogIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.voice-modal-backdrop,
+.sched-modal-backdrop {
+  animation: modalBackdropIn 160ms ease-out both;
+}
+
+.voice-modal-card,
+.sched-modal {
+  animation: modalDialogIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Voice Dump live waveform */
+@keyframes voiceBarPulse {
+  0%, 100% { transform: scaleY(0.32); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+.voice-waveform {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+
+.voice-waveform i {
+  display: block;
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  background: #36CFC3;
+  transform-origin: center;
+  animation: voiceBarPulse 800ms ease-in-out infinite;
+}
+
+.voice-waveform i:nth-child(2) { animation-delay: 110ms; }
+.voice-waveform i:nth-child(3) { animation-delay: 220ms; }
+.voice-waveform i:nth-child(4) { animation-delay: 330ms; }
+.voice-waveform i:nth-child(5) { animation-delay: 440ms; }
+
+/* Keyboard focus-visible rings */
+.burden-tab:focus-visible,
+.burden-btn-primary:focus-visible,
+.burden-btn-ghost:focus-visible,
+.burden-btn-danger:focus-visible,
+.burden-voice-pill:focus-visible,
+.burden-reading-btn:focus-visible,
+.burden-signout-btn:focus-visible,
+.command-pill-btn:focus-visible,
+.floating-command-pill input:focus-visible {
+  outline: 2px solid rgba(54, 207, 195, 0.72);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-modal-backdrop,
+  .sched-modal-backdrop,
+  .voice-modal-card,
+  .sched-modal,
+  .voice-waveform i {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   MOTION POLISH — SCROLL RAIL, TELEMETRY LIFT & BUTTON GLINT
+   ============================================================ */
+.burden-topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #36CFC3, #7CF8EE);
+  transform-origin: left center;
+  transform: scaleX(var(--scroll-progress, 0));
+  box-shadow: 0 0 10px rgba(54, 207, 195, 0.55);
+  pointer-events: none;
+}
+
+.telemetry-chip {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.telemetry-chip:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: rgba(54, 207, 195, 0.42);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(54, 207, 195, 0.14);
+}
+
+/* Diagonal glint sweep on primary pill buttons */
+.burden-btn-primary,
+.burden-voice-pill {
+  position: relative;
+  overflow: hidden;
+}
+
+.burden-btn-primary::after,
+.burden-voice-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+
+.burden-btn-primary:hover::after,
+.burden-voice-pill:hover::after {
+  transform: translateX(120%);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Crisp chapter reveal rhythm */
+.lower-deck-heading h2 {
+  letter-spacing: -0.03em;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burden-topbar::after,
+  .telemetry-chip,
+  .burden-btn-primary::after,
+  .burden-voice-pill::after {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================
+   WEB-LINE SCROLL SPINE & "WEB-SNAP" CHAPTER REVEALS
+   ============================================================ */
+.web-line-spine {
+  position: fixed;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 240px;
+  z-index: 35;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.web-line-spine svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.web-line-track {
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 1;
+}
+
+.web-line-fill {
+  stroke: #36CFC3;
+  stroke-width: 1.5;
+  stroke-dasharray: 240;
+  stroke-dashoffset: calc(240 - (var(--scroll-progress, 0) * 240));
+  filter: drop-shadow(0 0 6px rgba(54, 207, 195, 0.65));
+}
+
+.web-line-node {
+  fill: #080B13;
+  stroke: rgba(54, 207, 195, 0.55);
+  stroke-width: 1.2;
+}
+
+@media (max-width: 767px) {
+  .web-line-spine {
+    display: none;
+  }
+}
+
+/* "Web-Snap" chapter heading unveil */
+@keyframes webSnapIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kineticBarFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.lower-deck-heading h2 {
+  animation: webSnapIn 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rank-progress i,
+.reading-bar-fill,
+.cmd-book-bar i {
+  transform-origin: left center;
+  animation: kineticBarFill 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lower-deck-heading h2,
+  .rank-progress i,
+  .reading-bar-fill,
+  .cmd-book-bar i {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   SPIDER-SENSE MILESTONE RIPPLE
+   ============================================================ */
+@keyframes spiderSenseRipple {
+  0% { transform: scale(0.92); opacity: 0.48; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+.lower-deck-heading {
+  position: relative;
+}
+
+.lower-deck-heading::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  margin-top: -32px;
+  border-radius: 50%;
+  border: 1px solid rgba(54, 207, 195, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  animation: spiderSenseRipple 1.6s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lower-deck-heading::before {
+    animation: none !important;
+    display: none;
+  }
+}
+
+/* ============================================================
+   VISUAL OVERHAUL — BOLD SCALE, ATMOSPHERE, CHAPTERS & HUD CORNERS
+   ============================================================ */
+
+/* 1. Bold Editorial Scale & Contrast */
+.burden-heading,
+.lower-deck-heading h2 {
+  font-family: 'Space Grotesk', sans-serif !important;
+  font-weight: 700 !important;
+  font-size: clamp(2rem, 4vw, 3.25rem) !important;
+  letter-spacing: -0.04em !important;
+  line-height: 1.02 !important;
+  color: #F4F7FA !important;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+}
+
+.liquid-glass-count {
+  font-size: clamp(28px, 3vw, 42px) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.04em !important;
+}
+
+.reading-progress-row strong {
+  font-size: clamp(28px, 3.2vw, 44px) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.04em !important;
+}
+
+.bento-count {
+  font-family: 'Space Grotesk', sans-serif !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+}
+
+/* 2. Stronger Obsidian + Rain-Blue / Crimson Atmospheric Vignette */
+.burden-main-deck {
+  background:
+    radial-gradient(ellipse 70% 45% at 15% 10%, rgba(54, 207, 195, 0.14), transparent 60%),
+    radial-gradient(ellipse 65% 45% at 88% 82%, rgba(228, 59, 69, 0.11), transparent 62%),
+    radial-gradient(ellipse at 50% 35%, rgba(8, 11, 19, 0.36) 0%, rgba(8, 11, 19, 0.62) 60%, rgba(4, 6, 12, 0.86) 100%),
+    url('/images/burden-bg.jpg') center / cover no-repeat fixed !important;
+}
+
+/* 3. Distinct Chapter Framing & Oversized Watermarked Numerals */
+.archive-lower-deck {
+  position: relative;
+  border-top: 1px solid rgba(54, 207, 195, 0.2);
+  padding-top: 56px !important;
+  padding-bottom: 64px !important;
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(54, 207, 195, 0.08), transparent 65%),
+    linear-gradient(180deg, rgba(6, 9, 16, 0.92), rgba(5, 7, 13, 0.98));
+}
+
+.archive-lower-deck .lower-deck-heading::after {
+  content: '03';
+  position: absolute;
+  right: 0;
+  top: -28px;
+  font: 800 clamp(72px, 11vw, 140px) / 0.85 'Space Grotesk', sans-serif;
+  letter-spacing: -0.06em;
+  color: rgba(232, 237, 243, 0.045);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 4. Sharp Chamfered / Corner-Bracket HUD Card Language */
+.burden-main-deck .bento-card,
+.burden-main-deck .burden-card {
+  border-radius: 18px !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background:
+    linear-gradient(180deg, rgba(16, 24, 38, 0.66) 0%, rgba(8, 12, 20, 0.78) 100%) !important;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+.burden-main-deck .bento-card::after,
+.burden-main-deck .burden-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(#36CFC3, #36CFC3) top left / 18px 2px no-repeat,
+    linear-gradient(#36CFC3, #36CFC3) top left / 2px 18px no-repeat,
+    linear-gradient(rgba(214, 166, 93, 0.8), rgba(214, 166, 93, 0.8)) bottom right / 18px 2px no-repeat,
+    linear-gradient(rgba(214, 166, 93, 0.8), rgba(214, 166, 93, 0.8)) bottom right / 2px 18px no-repeat;
+  opacity: 0.75;
+}

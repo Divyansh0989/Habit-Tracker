@@ -116,3 +116,86 @@
 @media(min-width:1024px) {
   .spatial-deck > .archive-lower-deck { margin-top:0; padding-top:24px }
 }
+
+/* ============================================================
+   PHASE 2 — TACTILE SVG WIDGETS (WATER GLASS CRAFT)
+   ============================================================ */
+@keyframes cmdBarGrow {
+  from { transform: scaleY(0); opacity: 0.4; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+@keyframes cmdTimerBreathe {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+.cmd-spark-bars rect {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: cmdBarGrow 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cmd-spark-bars g:nth-child(2) rect { animation-delay: 40ms; }
+.cmd-spark-bars g:nth-child(3) rect { animation-delay: 80ms; }
+.cmd-spark-bars g:nth-child(4) rect { animation-delay: 120ms; }
+.cmd-spark-bars g:nth-child(5) rect { animation-delay: 160ms; }
+.cmd-spark-bars g:nth-child(6) rect { animation-delay: 200ms; }
+.cmd-spark-bars g:nth-child(7) rect { animation-delay: 240ms; }
+
+.chip-timer.is-live .cmd-timer-face svg {
+  animation: cmdTimerBreathe 2.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(54, 207, 195, 0.55));
+}
+
+.cmd-streak-pills i {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+}
+
+.cmd-streak-pills i:hover {
+  transform: scale(1.15);
+}
+
+.cmd-streak-pills i:active {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cmd-spark-bars rect,
+  .chip-timer.is-live .cmd-timer-face svg {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   COMMAND HUD — BOLD NUMERALS & CORNER-BRACKET CHIPS
+   ============================================================ */
+.telemetry-chip {
+  position: relative;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: linear-gradient(180deg, rgba(14, 21, 34, 0.76), rgba(8, 12, 20, 0.86)) !important;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+.telemetry-chip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(#36CFC3, #36CFC3) top left / 12px 2px no-repeat,
+    linear-gradient(#36CFC3, #36CFC3) top left / 2px 12px no-repeat,
+    linear-gradient(rgba(255, 90, 95, 0.75), rgba(255, 90, 95, 0.75)) bottom right / 12px 2px no-repeat,
+    linear-gradient(rgba(255, 90, 95, 0.75), rgba(255, 90, 95, 0.75)) bottom right / 2px 12px no-repeat;
+  opacity: 0.8;
+}
+
+.telemetry-chip strong {
+  font-family: 'Space Grotesk', sans-serif !important;
+  font-size: clamp(22px, 2.2vw, 30px) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  color: #F4F7FA !important;
+}

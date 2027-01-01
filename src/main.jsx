@@ -10,6 +10,7 @@ import { Reading } from './screens/Reading'
 import { useSurfaceSpotlight } from './hooks/useSurfaceSpotlight'
 import { AuthPage } from './components/AuthPage'
 import { BurdenTabs } from './components/BurdenTabs'
+import { WebLineScrollSpine } from './components/WebLineScrollSpine'
 const BalanceAndYearDeck = React.lazy(() => import('./components/BalanceAndYearDeck').then(m => ({ default: m.BalanceAndYearDeck })))
 const FocusAndScheduleDeck = React.lazy(() => import('./components/FocusAndScheduleDeck').then(m => ({ default: m.FocusAndScheduleDeck })))
 import { isSupabaseConfigured } from './lib/supabase'
@@ -75,6 +76,7 @@ function AppContent() {
   return (
     <div className="app" style={{ '--grid-opacity': data.settings.grid / 100, '--gain': data.settings.glow / 100 }}>
       <a className="skip" href="#main">Skip to content</a>
+      <WebLineScrollSpine />
       <header className="burden-topbar">
         <a
           href="/"

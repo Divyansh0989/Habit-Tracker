@@ -90,10 +90,29 @@ export function formatParsedBlockSummary(block: NewTimeBlock): string {
  * "gym 2 am, deep work 9am-11am tomorrow, slept 7.5 hours, drank 2 glasses"
  * into concrete time blocks and daily log updates.
  */
+export function normalizeSpokenText(input: string): string {
+  const wordNums: Record<string, string> = {
+    one: '1', two: '2', three: '3', four: '4', five: '5', six: '6',
+    seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12',
+  }
+  let s = input
+    .replace(/\ba\.?\s*m\.?\b/gi, 'am')
+    .replace(/\bp\.?\s*m\.?\b/gi, 'pm')
+    .replace(/\bo['’]?\s*clock\b/gi, ':00')
+    .replace(/\bnoon\b/gi, '12pm')
+    .replace(/\bmidnight\b/gi, '12am')
+    .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(am|pm|:00|in the morning|in the afternoon|in the evening|at night|tonight)\b/gi, (_m, w: string, suf: string) => `${wordNums[w.toLowerCase()] ?? w} ${suf}`)
+    .replace(/\b(\d{1,2}(?::\d{2})?)\s+in the morning\b/gi, '$1am')
+    .replace(/\b(\d{1,2}(?::\d{2})?)\s+in the afternoon\b/gi, '$1pm')
+    .replace(/\b(\d{1,2}(?::\d{2})?)\s+(?:in the evening|at night|tonight)\b/gi, '$1pm')
+  return s
+}
+
 export function parseNaturalCommand(input: string): ParsedCommands {
   const result: ParsedCommands = { blocks: [], notes: [] }
-  const clauses = input
-    .split(/[,;\n]+|\s+and\s+/i)
+  const normalized = normalizeSpokenText(input)
+  const clauses = normalized
+    .split(/[,;\n.]+|\s+and\s+/i)
     .map(c => c.trim())
     .filter(Boolean)
 
