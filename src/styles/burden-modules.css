@@ -2739,10 +2739,14 @@
   background: #0B101B;
 }
 
-.sched-hour-row,
+.sched-hour-row {
+  height: var(--sched-hour);
+  min-height: var(--sched-hour);
+}
+
 .sched-slot {
-  height: 56px;
-  min-height: 56px;
+  height: calc(var(--sched-hour) / 2);
+  min-height: calc(var(--sched-hour) / 2);
 }
 
 .sched-block {
